@@ -89,6 +89,7 @@ const DICT = {
             emptyNotice: "＋ を押して新規タブを開いてください",
             metrics: {
                 position: "{line}行, {col}列",
+                multiSelection: "({count}箇所選択)",
                 selection: "{selected} / {total} 文字",
                 length: "{total} 文字",
                 font: "フォント {size} pt",
@@ -161,6 +162,10 @@ const DICT = {
                 closeFind: "検索・置換・移動パネルを閉じる",
                 indent: "インデント挿入",
                 unindent: "インデント削除",
+                rectangularSelectMouse: "矩形選択 (マウス)",
+                rectangularSelectKeyboard: "矩形選択・縦一列カーソル",
+                multiCursorClick: "マルチカーソル追加 / トグル",
+                clearMultiSelection: "複数カーソル・矩形選択の解除",
                 openFile: "ファイルを開く",
                 save: "手動保存",
                 saveAs: "名前をつけて保存",

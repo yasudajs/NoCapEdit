@@ -48,7 +48,10 @@ export function updateEditorMetrics() {
     const lh = appState.lineHeight || 1.5;
     const fs = appState.fontSize || 20;
 
-    const positionStr = t('editor.metrics.position', { line: metrics.line, col: metrics.col });
+    const basePositionStr = t('editor.metrics.position', { line: metrics.line, col: metrics.col });
+    const positionStr = metrics.selectionCount > 1
+        ? `${basePositionStr} ${t('editor.metrics.multiSelection', { count: metrics.selectionCount })}`
+        : basePositionStr;
     const fontStr = t('editor.metrics.font', { size: fs });
     const lhStr = t('editor.metrics.lh', { lh: lh.toFixed(1) });
     elements.statusMetrics.textContent = `${positionStr} | ${charDisplay} | ${fontStr} | ${lhStr}`;
