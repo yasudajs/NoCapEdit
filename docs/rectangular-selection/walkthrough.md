@@ -12,7 +12,7 @@
 ### エディタコア（[codemirror.js](file:///d:/antigravity/NoCapEdit/src/frontend/js/ui/codemirror.js)）
 - **マルチカーソル & マウス矩形選択の有効化**:
   - `EditorState.allowMultipleSelections.of(true)` を導入し、複数選択範囲を有効化しました。
-  - `rectangularSelection` の `eventFilter` により、`Ctrl + Shift + Alt + 左ドラッグ` のみで矩形選択を開始するよう設定しました。
+  - `EditorView.mouseSelectionStyle` を用いたビジュアル座標ベースの矩形選択（`visualRectangularSelection`）を実装し、`Ctrl + Shift + Alt + 左ドラッグ` 時に実ピクセル X 座標（画面外行は表示カラム幅へフォールバック）で各行の選択範囲を決定するようにしたため、全角・半角文字が混在する行でも上下の位置が綺麗に揃います。
   - `EditorView.clickAddsSelectionRange` により、`Ctrl + 左クリック` で任意の位置にマルチカーソルを追加・トグルできるようにしました。
 - **クロスヘアカーソル表示**:
   - `rectangularCrosshairPlugin` / `rectangularCrosshairCursor` を実装し、`Ctrl + Shift + Alt` 押下中のみエディタのマウスカーソルを `crosshair`（十字）に切り替えます（ウィンドウのフォーカス喪失・キー離脱時の固着防止ガード付き）。

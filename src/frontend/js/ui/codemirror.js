@@ -1,4 +1,4 @@
-import { EditorView, keymap, placeholder as cmPlaceholder, drawSelection, dropCursor, lineNumbers, ViewPlugin, Decoration, WidgetType, rectangularSelection } from '@codemirror/view';
+import { EditorView, keymap, placeholder as cmPlaceholder, drawSelection, dropCursor, lineNumbers, ViewPlugin, Decoration, WidgetType } from '@codemirror/view';
 import { EditorState, Compartment, RangeSetBuilder, Text, EditorSelection, StateField, StateEffect } from '@codemirror/state';
 import {
     defaultKeymap, history, historyKeymap,
@@ -681,6 +681,100 @@ const rectangularCrosshairCursor = [
         return plugin && plugin.isDown ? { style: 'cursor: crosshair' } : null;
     }),
 ];
+
+/**
+ * ビジュアル座標ベースの矩形選択スタイル（全角・半角混在やプロポーショナルフォントでも上下位置を揃える）
+ * @param {(event: MouseEvent) => boolean} eventFilter
+ * @returns {import('@codemirror/state').Extension}
+ */
+function visualRectangularSelection(eventFilter) {
+    return EditorView.mouseSelectionStyle.of((view, event) => {
+        if (!eventFilter(event)) return null;
+
+        const startPos = view.posAtCoords({ x: event.clientX, y: event.clientY }, false);
+        if (startPos == null) return null;
+
+        const initContentRect = view.contentDOM.getBoundingClientRect();
+        const startRelX = event.clientX - initContentRect.left;
+        const startLineObj = view.state.doc.lineAt(startPos);
+        let startLine = startLineObj.number;
+        const initTabSize = view.state.tabSize || DEFAULT_TAB_SIZE;
+        let startCol = offsetToDisplayCol(startLineObj.text, startPos - startLineObj.from, initTabSize);
+        let startSel = view.state.selection;
+
+        return {
+            update(update) {
+                if (update.docChanged) {
+                    const mappedPos = update.changes.mapPos(update.startState.doc.line(startLine).from);
+                    const newLineObj = update.state.doc.lineAt(mappedPos);
+                    startLine = newLineObj.number;
+                    const tabSize = update.state.tabSize || DEFAULT_TAB_SIZE;
+                    const clampedOff = Math.min(startPos - update.startState.doc.line(startLine).from, newLineObj.length);
+                    startCol = offsetToDisplayCol(newLineObj.text, Math.max(0, clampedOff), tabSize);
+                    startSel = startSel.map(update.changes);
+                }
+            },
+            get(curEvent, _extend, multiple) {
+                const curPos = view.posAtCoords({ x: curEvent.clientX, y: curEvent.clientY }, false);
+                if (curPos == null) return startSel;
+
+                const doc = view.state.doc;
+                const curTabSize = view.state.tabSize || DEFAULT_TAB_SIZE;
+                const contentRect = view.contentDOM.getBoundingClientRect();
+                const curRelX = curEvent.clientX - contentRect.left;
+                const curLineObj = doc.lineAt(curPos);
+                const curLine = curLineObj.number;
+                const curCol = offsetToDisplayCol(curLineObj.text, curPos - curLineObj.from, curTabSize);
+
+                const anchorViewportX = contentRect.left + startRelX;
+                const headViewportX = contentRect.left + curRelX;
+
+                const minLine = Math.min(startLine, curLine);
+                const maxLine = Math.max(startLine, curLine);
+                const ranges = [];
+
+                if (minLine === maxLine) {
+                    const lineObj = doc.line(minLine);
+                    const effectiveEnd = lineObj.from + getEffectiveLineLength(lineObj, doc.lines);
+                    const aPos = Math.max(lineObj.from, Math.min(startPos, effectiveEnd));
+                    const hPos = Math.max(lineObj.from, Math.min(curPos, effectiveEnd));
+                    ranges.push(EditorSelection.range(aPos, hPos));
+                } else {
+                    for (let lineNum = minLine; lineNum <= maxLine; lineNum++) {
+                        const lineObj = doc.line(lineNum);
+                        const effectiveLen = getEffectiveLineLength(lineObj, doc.lines);
+                        const effectiveEnd = lineObj.from + effectiveLen;
+                        const lineCoords = view.coordsAtPos(lineObj.from);
+
+                        let anchorPos;
+                        let headPos;
+                        if (lineCoords != null) {
+                            const y = (lineCoords.top + lineCoords.bottom) / 2;
+                            const rawAnchor = view.posAtCoords({ x: anchorViewportX, y }, false);
+                            const rawHead = view.posAtCoords({ x: headViewportX, y }, false);
+                            anchorPos = rawAnchor != null
+                                ? Math.max(lineObj.from, Math.min(rawAnchor, effectiveEnd))
+                                : lineObj.from + displayColToOffset(lineObj.text, startCol, curTabSize, effectiveLen);
+                            headPos = rawHead != null
+                                ? Math.max(lineObj.from, Math.min(rawHead, effectiveEnd))
+                                : lineObj.from + displayColToOffset(lineObj.text, curCol, curTabSize, effectiveLen);
+                        } else {
+                            anchorPos = lineObj.from + displayColToOffset(lineObj.text, startCol, curTabSize, effectiveLen);
+                            headPos = lineObj.from + displayColToOffset(lineObj.text, curCol, curTabSize, effectiveLen);
+                        }
+                        ranges.push(EditorSelection.range(anchorPos, headPos));
+                    }
+                }
+
+                if (!ranges.length) return startSel;
+                const mainIndex = curLine >= startLine ? ranges.length - 1 : 0;
+                return multiple
+                    ? EditorSelection.create(ranges.concat(startSel.ranges), mainIndex)
+                    : EditorSelection.create(ranges, mainIndex);
+            },
+        };
+    });
+}
 
 /**
  * エディタ操作用カスタムキーマップ
@@ -1383,9 +1477,9 @@ export function getDefaultExtensions(options = {}) {
         columnSelectionField,
         drawSelection(),
         dropCursor(),
-        rectangularSelection({
-            eventFilter: (e) => e.button === 0 && e.ctrlKey && e.shiftKey && e.altKey && !e.metaKey,
-        }),
+        visualRectangularSelection(
+            (e) => e.button === 0 && e.ctrlKey && e.shiftKey && e.altKey && !e.metaKey
+        ),
         EditorView.clickAddsSelectionRange.of(
             (e) => e.button === 0 && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey
         ),
