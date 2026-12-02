@@ -11,6 +11,14 @@ import { indentUnit, syntaxHighlighting, defaultHighlightStyle, LanguageDescript
 import { languages } from '@codemirror/language-data';
 import { search, highlightSelectionMatches } from '@codemirror/search';
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
+import {
+    SOFT_BREAK_CHAR,
+    stripSoftBreakMarkers,
+    normalizePlainTextSoftBreaks,
+    serializeToClipboardHtml,
+    shouldParseClipboardHtml,
+    parseClipboardHtmlToText,
+} from '../utils/softBreakClipboard.js';
 
 let editorView = null;
 let currentPlaceholder = '';
@@ -287,6 +295,108 @@ export function customInsertNewlineAndIndent(view) {
 }
 
 /**
+ * 段落内改行（Shift+Enter）挿入コマンド
+ * 行末に U+000B + 改行を挿入し、自動インデント有効時は前行の行頭空白を引き継ぐ
+ * @param {EditorView} view
+ * @returns {boolean}
+ */
+export function customInsertSoftBreak(view) {
+    if (view.state.readOnly) return false;
+    if (view.composing) return false;
+
+    const { state, dispatch } = view;
+
+    const changes = state.changeByRange(range => {
+        let { from, to } = range;
+        const line = state.doc.lineAt(from);
+
+        // 行末マーカー U+000B の直後にカーソルがある場合は手前に補正
+        if (from === to && from === line.to && line.text.endsWith(SOFT_BREAK_CHAR) && line.number < state.doc.lines) {
+            from = line.to - 1;
+            to = from;
+        }
+
+        let nextIndent = '';
+        if (autoIndentEnabled) {
+            const match = /^[ \t\u3000]*/.exec(line.text);
+            const baseIndent = match ? match[0] : '';
+            const indentEndPos = line.from + baseIndent.length;
+
+            // 行頭またはインデント途中の場合はインデントを引き継がない
+            if (from >= indentEndPos) {
+                nextIndent = baseIndent;
+            }
+        }
+
+        const insert = Text.of([SOFT_BREAK_CHAR, nextIndent]);
+        return {
+            changes: { from, to, insert },
+            range: EditorSelection.cursor(from + 2 + nextIndent.length)
+        };
+    });
+
+    dispatch(state.update(changes, { scrollIntoView: true, userEvent: "input" }));
+    return true;
+}
+
+/**
+ * 段落内改行直後の行頭での Backspace 一括削除コマンド
+ * @param {EditorView} view
+ * @returns {boolean}
+ */
+export function customBackspaceSoftBreak(view) {
+    if (view.state.readOnly) return false;
+    if (view.composing) return false;
+
+    const { state, dispatch } = view;
+    const sel = state.selection;
+    if (sel.ranges.length !== 1 || !sel.main.empty) return false;
+
+    const pos = sel.main.head;
+    const line = state.doc.lineAt(pos);
+    if (pos !== line.from || line.number <= 1) return false;
+
+    const prevLine = state.doc.line(line.number - 1);
+    if (!prevLine.text.endsWith(SOFT_BREAK_CHAR)) return false;
+
+    dispatch(state.update({
+        changes: { from: pos - 2, to: pos, insert: '' },
+        selection: EditorSelection.cursor(pos - 2),
+        scrollIntoView: true,
+        userEvent: "delete.backward"
+    }));
+    return true;
+}
+
+/**
+ * 段落内改行直前での Delete 一括削除コマンド
+ * @param {EditorView} view
+ * @returns {boolean}
+ */
+export function customDeleteSoftBreak(view) {
+    if (view.state.readOnly) return false;
+    if (view.composing) return false;
+
+    const { state, dispatch } = view;
+    const sel = state.selection;
+    if (sel.ranges.length !== 1 || !sel.main.empty) return false;
+
+    const pos = sel.main.head;
+    const line = state.doc.lineAt(pos);
+    if (line.number >= state.doc.lines) return false;
+    if (!line.text.endsWith(SOFT_BREAK_CHAR)) return false;
+    if (pos !== line.to - 1) return false;
+
+    dispatch(state.update({
+        changes: { from: pos, to: pos + 2, insert: '' },
+        selection: EditorSelection.cursor(pos),
+        scrollIntoView: true,
+        userEvent: "delete.forward"
+    }));
+    return true;
+}
+
+/**
  * タイムスタンプ挿入コマンド (F5)
  * @param {EditorView} view
  * @returns {boolean}
@@ -316,7 +426,10 @@ export function insertTimestampCommand(view) {
  */
 export const customEditorKeymap = [
     indentWithTab,
+    { key: "Shift-Enter", run: customInsertSoftBreak },
     { key: "Enter", run: customInsertNewlineAndIndent },
+    { key: "Backspace", run: customBackspaceSoftBreak },
+    { key: "Delete", run: customDeleteSoftBreak },
     { key: "Alt-ArrowUp", run: moveLineUp },
     { key: "Alt-ArrowDown", run: moveLineDown },
     { key: "Shift-Alt-ArrowUp", run: copyLineUp },
@@ -516,13 +629,56 @@ class NewlineWidget extends WidgetType {
     }
 }
 
+/**
+ * 段落内改行記号（↓）描画用ウィジェット（不可視文字表示 ON 時）
+ */
+class SoftBreakWidget extends WidgetType {
+    toDOM() {
+        const span = document.createElement('span');
+        span.className = 'cm-invisible-softbreak';
+        span.textContent = '↓';
+        span.setAttribute('aria-hidden', 'true');
+        return span;
+    }
+
+    eq() {
+        return true;
+    }
+
+    ignoreEvent() {
+        return true;
+    }
+}
+
+/**
+ * 段落内改行マーカー（U+000B）非表示用ウィジェット（不可視文字表示 OFF 時）
+ */
+class HiddenSoftBreakWidget extends WidgetType {
+    toDOM() {
+        const span = document.createElement('span');
+        span.className = 'cm-softbreak-hidden';
+        span.setAttribute('aria-hidden', 'true');
+        return span;
+    }
+
+    eq() {
+        return true;
+    }
+
+    ignoreEvent() {
+        return true;
+    }
+}
+
 const spaceDeco = Decoration.mark({ class: 'cm-invisible-space' });
 const fullwidthDeco = Decoration.mark({ class: 'cm-invisible-fullwidth' });
 const tabDeco = Decoration.mark({ class: 'cm-invisible-tab' });
 const newlineWidgetDeco = Decoration.widget({ widget: new NewlineWidget(), side: 1 });
+const softBreakWidgetDeco = Decoration.replace({ widget: new SoftBreakWidget() });
+const hiddenSoftBreakWidgetDeco = Decoration.replace({ widget: new HiddenSoftBreakWidget() });
 
 /**
- * 不可視文字（空白・タブ・改行記号）描画用 ViewPlugin
+ * 不可視文字（空白・タブ・改行記号・段落内改行記号）描画用 ViewPlugin
  */
 export const invisibleCharactersPlugin = ViewPlugin.fromClass(class {
     constructor(view) {
@@ -546,6 +702,7 @@ export const invisibleCharactersPlugin = ViewPlugin.fromClass(class {
                 const line = doc.lineAt(pos);
                 const start = Math.max(from, line.from);
                 const end = Math.min(to, line.to);
+                let hasTrailingSoftBreak = false;
 
                 for (let p = start; p < end; p++) {
                     const ch = line.text[p - line.from];
@@ -555,10 +712,15 @@ export const invisibleCharactersPlugin = ViewPlugin.fromClass(class {
                         builder.add(p, p + 1, fullwidthDeco);
                     } else if (ch === '\t') {
                         builder.add(p, p + 1, tabDeco);
+                    } else if (ch === SOFT_BREAK_CHAR) {
+                        builder.add(p, p + 1, softBreakWidgetDeco);
+                        if (p === line.to - 1) {
+                            hasTrailingSoftBreak = true;
+                        }
                     }
                 }
 
-                if (line.to <= to && line.number < docLines) {
+                if (!hasTrailingSoftBreak && line.to <= to && line.number < docLines) {
                     builder.add(line.to, line.to, newlineWidgetDeco);
                 }
 
@@ -570,6 +732,160 @@ export const invisibleCharactersPlugin = ViewPlugin.fromClass(class {
     }
 }, {
     decorations: v => v.decorations
+});
+
+/**
+ * 不可視文字表示 OFF 時でも U+000B を幅ゼロの空要素として隠す ViewPlugin
+ */
+export const hiddenSoftBreakPlugin = ViewPlugin.fromClass(class {
+    constructor(view) {
+        this.decorations = this.buildDecorations(view);
+    }
+
+    update(update) {
+        if (update.docChanged || update.viewportChanged) {
+            this.decorations = this.buildDecorations(update.view);
+        }
+    }
+
+    buildDecorations(view) {
+        const builder = new RangeSetBuilder();
+        const doc = view.state.doc;
+
+        for (const { from, to } of view.visibleRanges) {
+            let pos = from;
+            while (pos <= to) {
+                const line = doc.lineAt(pos);
+                const start = Math.max(from, line.from);
+                const end = Math.min(to, line.to);
+
+                for (let p = start; p < end; p++) {
+                    if (line.text[p - line.from] === SOFT_BREAK_CHAR) {
+                        builder.add(p, p + 1, hiddenSoftBreakWidgetDeco);
+                    }
+                }
+
+                pos = line.to + 1;
+            }
+        }
+
+        return builder.finish();
+    }
+}, {
+    decorations: v => v.decorations
+});
+
+/**
+ * 行末マーカー（U+000B）の後ろに単一カーソルが入り込まないよう補正する TransactionFilter
+ */
+const softBreakCursorFilter = EditorState.transactionFilter.of(tr => {
+    const newSel = tr.newSelection;
+    const oldSel = tr.startState.selection;
+    const doc = tr.newDoc;
+    let changed = false;
+
+    const adjustedRanges = newSel.ranges.map((range, idx) => {
+        if (!range.empty) return range;
+        const line = doc.lineAt(range.head);
+        if (line.number < doc.lines && line.text.endsWith(SOFT_BREAK_CHAR) && range.head === line.to) {
+            changed = true;
+            const oldRange = oldSel.ranges[idx];
+            if (!tr.docChanged && oldRange && oldRange.empty && oldRange.head === line.to - 1) {
+                return EditorSelection.cursor(line.to + 1);
+            }
+            return EditorSelection.cursor(line.to - 1);
+        }
+        return range;
+    });
+
+    if (!changed) return tr;
+    return [tr, { selection: EditorSelection.create(adjustedRanges, newSel.mainIndex) }];
+});
+
+/**
+ * Word / WordPress 向けクリップボード連携ハンドラ（copy / cut / paste）
+ */
+const softBreakClipboardHandlers = EditorView.domEventHandlers({
+    copy(event, view) {
+        const sel = view.state.selection;
+        if (sel.ranges.every(r => r.empty)) return false;
+
+        const selectedText = sel.ranges
+            .filter(r => !r.empty)
+            .map(r => view.state.doc.sliceString(r.from, r.to))
+            .join('\n');
+
+        const html = serializeToClipboardHtml(selectedText);
+        const plain = stripSoftBreakMarkers(selectedText);
+
+        if ((html !== null || selectedText.includes(SOFT_BREAK_CHAR)) && event.clipboardData) {
+            event.preventDefault();
+            event.clipboardData.setData('text/plain', plain);
+            if (html !== null) {
+                event.clipboardData.setData('text/html', html);
+            }
+            return true;
+        }
+        return false;
+    },
+    cut(event, view) {
+        const sel = view.state.selection;
+        if (sel.ranges.every(r => r.empty)) return false;
+
+        const selectedText = sel.ranges
+            .filter(r => !r.empty)
+            .map(r => view.state.doc.sliceString(r.from, r.to))
+            .join('\n');
+
+        const html = serializeToClipboardHtml(selectedText);
+        const plain = stripSoftBreakMarkers(selectedText);
+
+        if ((html !== null || selectedText.includes(SOFT_BREAK_CHAR)) && event.clipboardData) {
+            event.preventDefault();
+            event.clipboardData.setData('text/plain', plain);
+            if (html !== null) {
+                event.clipboardData.setData('text/html', html);
+            }
+            if (!view.state.readOnly) {
+                view.dispatch(view.state.replaceSelection(''), {
+                    scrollIntoView: true,
+                    userEvent: 'delete.cut',
+                });
+            }
+            return true;
+        }
+        return false;
+    },
+    paste(event, view) {
+        if (view.state.readOnly) return false;
+        const dt = event.clipboardData;
+        if (!dt) return false;
+
+        const html = dt.getData('text/html');
+        const plain = dt.getData('text/plain');
+        let insertText = null;
+
+        if (shouldParseClipboardHtml(html, plain)) {
+            const parsed = parseClipboardHtmlToText(html);
+            if (parsed || plain === '') {
+                insertText = parsed;
+            }
+        }
+
+        if (insertText === null && plain && (plain.includes(SOFT_BREAK_CHAR) || plain.includes('\u2028'))) {
+            insertText = normalizePlainTextSoftBreaks(plain);
+        }
+
+        if (insertText !== null) {
+            event.preventDefault();
+            view.dispatch(view.state.replaceSelection(insertText), {
+                scrollIntoView: true,
+                userEvent: 'input.paste',
+            });
+            return true;
+        }
+        return false;
+    },
 });
 
 /**
@@ -791,7 +1107,9 @@ export function getDefaultExtensions(options = {}) {
         wrapCompartment.of(wrap ? EditorView.lineWrapping : []),
         lineNumbersCompartment.of(lineNumbersEnabled ? lineNumbers() : []),
         indentGuidesCompartment.of(indentGuidesEnabled ? indentGuidesPlugin : []),
-        invisibleCharsCompartment.of(invisibleCharsEnabled ? invisibleCharactersPlugin : []),
+        invisibleCharsCompartment.of(invisibleCharsEnabled ? invisibleCharactersPlugin : hiddenSoftBreakPlugin),
+        softBreakCursorFilter,
+        softBreakClipboardHandlers,
         indentCompartment.of(getIndentExtension(tabBehavior)),
         keymap.of(customEditorKeymap),
         closeBracketsCompartment.of(getCloseBracketsExtension(closeBracketsEnabled)),
@@ -988,7 +1306,7 @@ export function updateIndentGuides(enable) {
 export function updateInvisibleCharacters(enable) {
     if (!editorView) return;
     editorView.dispatch({
-        effects: invisibleCharsCompartment.reconfigure(enable ? invisibleCharactersPlugin : [])
+        effects: invisibleCharsCompartment.reconfigure(enable ? invisibleCharactersPlugin : hiddenSoftBreakPlugin)
     });
 }
 
@@ -1142,21 +1460,26 @@ export function getCursorMetrics(charCountMode = 'with_newline') {
     const docLength = doc.length;
     const isSelected = !mainSel.empty;
 
-    let totalChars = docLength;
+    const fullText = doc.toString();
+    const softBreakCount = (fullText.match(/\u000B/g) || []).length;
+
+    let totalChars = docLength - softBreakCount;
     let selectedChars = 0;
 
     if (charCountMode === 'no_newline') {
         const newlineCount = doc.lines - 1;
-        totalChars = docLength - newlineCount;
+        totalChars = docLength - newlineCount - softBreakCount;
 
         if (isSelected) {
             const selectedText = doc.sliceString(mainSel.from, mainSel.to);
-            const selNewlines = (selectedText.match(/[\r\n]/g) || []).length;
+            const selNewlines = (selectedText.match(/[\r\n\u000B]/g) || []).length;
             selectedChars = selectedText.length - selNewlines;
         }
     } else {
         if (isSelected) {
-            selectedChars = mainSel.to - mainSel.from;
+            const selectedText = doc.sliceString(mainSel.from, mainSel.to);
+            const selSoftBreaks = (selectedText.match(/\u000B/g) || []).length;
+            selectedChars = selectedText.length - selSoftBreaks;
         }
     }
 
@@ -1228,7 +1551,7 @@ export function getSelectionText() {
     if (!editorView) return '';
     const mainSel = editorView.state.selection.main;
     if (mainSel.empty) return '';
-    return editorView.state.doc.sliceString(mainSel.from, mainSel.to);
+    return stripSoftBreakMarkers(editorView.state.doc.sliceString(mainSel.from, mainSel.to));
 }
 
 /**

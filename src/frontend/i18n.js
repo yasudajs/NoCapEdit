@@ -144,6 +144,8 @@ const DICT = {
                 toggleRuler: "ルーラーの表示切り替え",
                 toggleIndentGuides: "インデントガイドの表示切り替え",
                 toggleInvisibleChars: "不可視文字の表示切り替え",
+                softBreak: "段落内改行",
+                softBreak: "段落内改行",
                 moveLine: "行の上下移動",
                 duplicateLine: "行の上下複製",
                 deleteLine: "行の削除",

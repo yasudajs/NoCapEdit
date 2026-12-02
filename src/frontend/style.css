@@ -599,7 +599,8 @@ body.ruler-marker-dragging * {
     opacity: 0.85;
 }
 
-.cm-invisible-newline {
+.cm-invisible-newline,
+.cm-invisible-softbreak {
     color: var(--invisible-char-color);
     user-select: none;
     pointer-events: none;
@@ -609,6 +610,14 @@ body.ruler-marker-dragging * {
     display: inline-block;
     vertical-align: middle;
     opacity: 0.85;
+}
+
+.cm-softbreak-hidden {
+    display: inline-block;
+    width: 0;
+    overflow: hidden;
+    user-select: none;
+    pointer-events: none;
 }
 
 /* テキストエディタコンテナ */
