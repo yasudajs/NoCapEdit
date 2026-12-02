@@ -1,5 +1,5 @@
-import { EditorView, keymap, placeholder as cmPlaceholder, drawSelection, dropCursor, lineNumbers, ViewPlugin, Decoration, WidgetType } from '@codemirror/view';
-import { EditorState, Compartment, RangeSetBuilder, Text, EditorSelection } from '@codemirror/state';
+import { EditorView, keymap, placeholder as cmPlaceholder, drawSelection, dropCursor, lineNumbers, ViewPlugin, Decoration, WidgetType, rectangularSelection } from '@codemirror/view';
+import { EditorState, Compartment, RangeSetBuilder, Text, EditorSelection, StateField, StateEffect } from '@codemirror/state';
 import {
     defaultKeymap, history, historyKeymap,
     indentWithTab,
@@ -410,16 +410,277 @@ export function insertTimestampCommand(view) {
     const minutes = String(now.getMinutes()).padStart(2, '0');
     const timestamp = `${year}/${month}/${day} ${hours}:${minutes}`;
 
-    const mainSel = view.state.selection.main;
-    const newPos = mainSel.from + timestamp.length;
+    const changes = view.state.changeByRange(range => ({
+        changes: { from: range.from, to: range.to, insert: timestamp },
+        range: EditorSelection.cursor(range.from + timestamp.length),
+    }));
+
+    view.dispatch(view.state.update(changes, {
+        scrollIntoView: true,
+        userEvent: 'input',
+    }));
+    return true;
+}
+
+// キーボード矩形選択のアンカー・ヘッド座標を保持する Effect / StateField
+const setColumnSelectionEffect = StateEffect.define();
+
+const columnSelectionField = StateField.define({
+    create: () => null,
+    update(value, tr) {
+        for (const effect of tr.effects) {
+            if (effect.is(setColumnSelectionEffect)) {
+                return effect.value;
+            }
+        }
+        if (tr.docChanged || tr.selection) {
+            return null;
+        }
+        return value;
+    },
+});
+
+/**
+ * 段落内改行マーカー（U+000B）を除外した行の有効文字数を取得
+ * @param {import('@codemirror/state').Line} line
+ * @param {number} docLines
+ * @returns {number}
+ */
+function getEffectiveLineLength(line, docLines) {
+    if (line.number < docLines && line.text.endsWith(SOFT_BREAK_CHAR)) {
+        return Math.max(0, line.text.length - 1);
+    }
+    return line.text.length;
+}
+
+/**
+ * 文字の表示カラム幅を算出（タブはタブストップまで、ASCII/半角カナは1、その他全角は2）
+ * @param {string} ch
+ * @param {number} col
+ * @param {number} tabSize
+ * @returns {number}
+ */
+function getCharDisplayWidth(ch, col, tabSize) {
+    if (ch === '\t') {
+        return tabSize - (col % tabSize);
+    }
+    if (ch === SOFT_BREAK_CHAR) {
+        return 0;
+    }
+    const code = ch.charCodeAt(0);
+    if (code <= 0x7E || (code >= 0xFF61 && code <= 0xFF9F)) {
+        return 1;
+    }
+    return 2;
+}
+
+/**
+ * 行頭からの文字オフセットを表示カラム位置に変換
+ * @param {string} text
+ * @param {number} offset
+ * @param {number} tabSize
+ * @returns {number}
+ */
+function offsetToDisplayCol(text, offset, tabSize) {
+    let col = 0;
+    const limit = Math.min(offset, text.length);
+    for (let i = 0; i < limit;) {
+        const cp = text.codePointAt(i);
+        const charLen = cp > 0xFFFF ? 2 : 1;
+        const ch = text.slice(i, i + charLen);
+        col += getCharDisplayWidth(ch, col, tabSize);
+        i += charLen;
+    }
+    return col;
+}
+
+/**
+ * 表示カラム位置から行内の最も近い文字境界オフセットを算出
+ * @param {string} text
+ * @param {number} targetCol
+ * @param {number} tabSize
+ * @param {number} maxLen
+ * @returns {number}
+ */
+function displayColToOffset(text, targetCol, tabSize, maxLen) {
+    if (targetCol <= 0) return 0;
+    let col = 0;
+    let i = 0;
+    while (i < maxLen) {
+        const cp = text.codePointAt(i);
+        const charLen = cp > 0xFFFF ? 2 : 1;
+        const ch = text.slice(i, i + charLen);
+        const width = getCharDisplayWidth(ch, col, tabSize);
+        if (col + width > targetCol) {
+            // ターゲットカラムが文字の後半に近い場合は次の境界へ、前半なら手前へ
+            return (targetCol - col) >= (width / 2) ? Math.min(maxLen, i + charLen) : i;
+        }
+        col += width;
+        i += charLen;
+        if (col === targetCol) {
+            return i;
+        }
+    }
+    return maxLen;
+}
+
+/**
+ * 指定オフセットから左（前）の1文字境界オフセットを取得（サロゲートペア対応）
+ * @param {string} text
+ * @param {number} offset
+ * @returns {number}
+ */
+function prevCharOffset(text, offset) {
+    if (offset <= 0) return 0;
+    const prev = offset - 1;
+    if (prev > 0) {
+        const code = text.charCodeAt(prev);
+        const hi = text.charCodeAt(prev - 1);
+        if (code >= 0xDC00 && code <= 0xDFFF && hi >= 0xD800 && hi <= 0xDBFF) {
+            return prev - 1;
+        }
+    }
+    return prev;
+}
+
+/**
+ * 指定オフセットから右（次）の1文字境界オフセットを取得（サロゲートペア対応）
+ * @param {string} text
+ * @param {number} offset
+ * @param {number} maxLen
+ * @returns {number}
+ */
+function nextCharOffset(text, offset, maxLen) {
+    if (offset >= maxLen) return maxLen;
+    const cp = text.codePointAt(offset);
+    return Math.min(maxLen, offset + (cp > 0xFFFF ? 2 : 1));
+}
+
+/**
+ * キーボードによる矩形選択・縦一列カーソル移動コマンド (Ctrl + Shift + Alt + 矢印キー)
+ * @param {EditorView} view
+ * @param {number} dy - 行方向の移動 (-1 | 0 | 1)
+ * @param {number} dx - 列方向の移動 (-1 | 0 | 1)
+ * @returns {boolean}
+ */
+function moveColumnSelection(view, dy, dx) {
+    if (view.composing) return false;
+
+    const { state } = view;
+    const doc = state.doc;
+    const tabSize = state.tabSize || DEFAULT_TAB_SIZE;
+
+    let colState = state.field(columnSelectionField, false);
+    if (!colState) {
+        const main = state.selection.main;
+        const anchorLineObj = doc.lineAt(main.anchor);
+        const headLineObj = doc.lineAt(main.head);
+        colState = {
+            anchorLine: anchorLineObj.number,
+            anchorCol: offsetToDisplayCol(anchorLineObj.text, main.anchor - anchorLineObj.from, tabSize),
+            headLine: headLineObj.number,
+            headCol: offsetToDisplayCol(headLineObj.text, main.head - headLineObj.from, tabSize),
+        };
+    }
+
+    let nextHeadLine = colState.headLine;
+    let nextHeadCol = colState.headCol;
+
+    if (dy !== 0) {
+        nextHeadLine = Math.max(1, Math.min(doc.lines, colState.headLine + dy));
+    }
+
+    if (dx !== 0) {
+        const headLineObj = doc.line(nextHeadLine);
+        const effectiveLen = getEffectiveLineLength(headLineObj, doc.lines);
+        const curOffset = displayColToOffset(headLineObj.text, colState.headCol, tabSize, effectiveLen);
+        const nextOffset = dx < 0
+            ? prevCharOffset(headLineObj.text, curOffset)
+            : nextCharOffset(headLineObj.text, curOffset, effectiveLen);
+        nextHeadCol = offsetToDisplayCol(headLineObj.text, nextOffset, tabSize);
+    }
+
+    const startLine = Math.min(colState.anchorLine, nextHeadLine);
+    const endLine = Math.max(colState.anchorLine, nextHeadLine);
+    const ranges = [];
+
+    for (let lineNum = startLine; lineNum <= endLine; lineNum++) {
+        const lineObj = doc.line(lineNum);
+        const effectiveLen = getEffectiveLineLength(lineObj, doc.lines);
+        const anchorOffset = displayColToOffset(lineObj.text, colState.anchorCol, tabSize, effectiveLen);
+        const headOffset = displayColToOffset(lineObj.text, nextHeadCol, tabSize, effectiveLen);
+        ranges.push(EditorSelection.range(lineObj.from + anchorOffset, lineObj.from + headOffset));
+    }
+
+    const mainIndex = nextHeadLine >= colState.anchorLine ? ranges.length - 1 : 0;
 
     view.dispatch({
-        changes: { from: mainSel.from, to: mainSel.to, insert: timestamp },
-        selection: { anchor: newPos, head: newPos },
+        selection: EditorSelection.create(ranges, mainIndex),
+        effects: setColumnSelectionEffect.of({
+            anchorLine: colState.anchorLine,
+            anchorCol: colState.anchorCol,
+            headLine: nextHeadLine,
+            headCol: nextHeadCol,
+        }),
         scrollIntoView: true,
+        userEvent: 'select',
     });
     return true;
 }
+
+/**
+ * Ctrl + Shift + Alt 押下中のみマウスカーソルをクロスヘアにする拡張
+ */
+const rectangularCrosshairPlugin = ViewPlugin.fromClass(class {
+    constructor(view) {
+        this.view = view;
+        this.isDown = false;
+        this.onWindowBlur = () => this.set(false);
+        this.onWindowKeyUp = (e) => {
+            if (!this.isMatch(e)) {
+                this.set(false);
+            }
+        };
+        window.addEventListener('blur', this.onWindowBlur);
+        window.addEventListener('keyup', this.onWindowKeyUp);
+    }
+
+    isMatch(e) {
+        return !!(e.ctrlKey && e.shiftKey && e.altKey && !e.metaKey);
+    }
+
+    set(isDown) {
+        if (this.isDown !== isDown) {
+            this.isDown = isDown;
+            this.view.update([]);
+        }
+    }
+
+    destroy() {
+        window.removeEventListener('blur', this.onWindowBlur);
+        window.removeEventListener('keyup', this.onWindowKeyUp);
+    }
+}, {
+    eventObservers: {
+        keydown(e) {
+            this.set(this.isMatch(e));
+        },
+        keyup(e) {
+            this.set(this.isMatch(e));
+        },
+        mousemove(e) {
+            this.set(this.isMatch(e));
+        },
+    }
+});
+
+const rectangularCrosshairCursor = [
+    rectangularCrosshairPlugin,
+    EditorView.contentAttributes.of((view) => {
+        const plugin = view.plugin(rectangularCrosshairPlugin);
+        return plugin && plugin.isDown ? { style: 'cursor: crosshair' } : null;
+    }),
+];
 
 /**
  * エディタ操作用カスタムキーマップ
@@ -430,6 +691,10 @@ export const customEditorKeymap = [
     { key: "Enter", run: customInsertNewlineAndIndent },
     { key: "Backspace", run: customBackspaceSoftBreak },
     { key: "Delete", run: customDeleteSoftBreak },
+    { key: "Ctrl-Shift-Alt-ArrowUp", run: (view) => moveColumnSelection(view, -1, 0) },
+    { key: "Ctrl-Shift-Alt-ArrowDown", run: (view) => moveColumnSelection(view, 1, 0) },
+    { key: "Ctrl-Shift-Alt-ArrowLeft", run: (view) => moveColumnSelection(view, 0, -1) },
+    { key: "Ctrl-Shift-Alt-ArrowRight", run: (view) => moveColumnSelection(view, 0, 1) },
     { key: "Alt-ArrowUp", run: moveLineUp },
     { key: "Alt-ArrowDown", run: moveLineDown },
     { key: "Shift-Alt-ArrowUp", run: copyLineUp },
@@ -878,10 +1143,27 @@ const softBreakClipboardHandlers = EditorView.domEventHandlers({
 
         if (insertText !== null) {
             event.preventDefault();
-            view.dispatch(view.state.replaceSelection(insertText), {
-                scrollIntoView: true,
-                userEvent: 'input.paste',
-            });
+            const sel = view.state.selection;
+            const lines = insertText.split(/\r?\n/);
+            if (sel.ranges.length > 1 && lines.length === sel.ranges.length) {
+                let idx = 0;
+                const changes = view.state.changeByRange(range => {
+                    const lineText = lines[idx++] ?? '';
+                    return {
+                        changes: { from: range.from, to: range.to, insert: lineText },
+                        range: EditorSelection.cursor(range.from + lineText.length),
+                    };
+                });
+                view.dispatch(view.state.update(changes, {
+                    scrollIntoView: true,
+                    userEvent: 'input.paste',
+                }));
+            } else {
+                view.dispatch(view.state.replaceSelection(insertText), {
+                    scrollIntoView: true,
+                    userEvent: 'input.paste',
+                });
+            }
             return true;
         }
         return false;
@@ -1097,8 +1379,17 @@ export function getDefaultExtensions(options = {}) {
 
     const extensions = [
         history(),
+        EditorState.allowMultipleSelections.of(true),
+        columnSelectionField,
         drawSelection(),
         dropCursor(),
+        rectangularSelection({
+            eventFilter: (e) => e.button === 0 && e.ctrlKey && e.shiftKey && e.altKey && !e.metaKey,
+        }),
+        EditorView.clickAddsSelectionRange.of(
+            (e) => e.button === 0 && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey
+        ),
+        rectangularCrosshairCursor,
         syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
         languageCompartment.of(languageSupport),
         search({ top: true }),
@@ -1444,7 +1735,7 @@ export function focusEditor() {
  */
 export function getCursorMetrics(charCountMode = 'with_newline') {
     if (!editorView) {
-        return { line: 1, col: 1, totalChars: 0, selectedChars: 0, isSelected: false, docLength: 0 };
+        return { line: 1, col: 1, totalChars: 0, selectedChars: 0, isSelected: false, selectionCount: 1, docLength: 0 };
     }
 
     const state = editorView.state;
@@ -1458,7 +1749,9 @@ export function getCursorMetrics(charCountMode = 'with_newline') {
     const col = head - lineObj.from + 1;
 
     const docLength = doc.length;
-    const isSelected = !mainSel.empty;
+    const ranges = state.selection.ranges;
+    const selectionCount = ranges.length;
+    const isSelected = ranges.some(r => !r.empty);
 
     const fullText = doc.toString();
     const softBreakCount = (fullText.match(/\u000B/g) || []).length;
@@ -1471,15 +1764,21 @@ export function getCursorMetrics(charCountMode = 'with_newline') {
         totalChars = docLength - newlineCount - softBreakCount;
 
         if (isSelected) {
-            const selectedText = doc.sliceString(mainSel.from, mainSel.to);
-            const selNewlines = (selectedText.match(/[\r\n\u000B]/g) || []).length;
-            selectedChars = selectedText.length - selNewlines;
+            for (const range of ranges) {
+                if (range.empty) continue;
+                const selectedText = doc.sliceString(range.from, range.to);
+                const selNewlines = (selectedText.match(/[\r\n\u000B]/g) || []).length;
+                selectedChars += selectedText.length - selNewlines;
+            }
         }
     } else {
         if (isSelected) {
-            const selectedText = doc.sliceString(mainSel.from, mainSel.to);
-            const selSoftBreaks = (selectedText.match(/\u000B/g) || []).length;
-            selectedChars = selectedText.length - selSoftBreaks;
+            for (const range of ranges) {
+                if (range.empty) continue;
+                const selectedText = doc.sliceString(range.from, range.to);
+                const selSoftBreaks = (selectedText.match(/\u000B/g) || []).length;
+                selectedChars += selectedText.length - selSoftBreaks;
+            }
         }
     }
 
@@ -1489,6 +1788,7 @@ export function getCursorMetrics(charCountMode = 'with_newline') {
         totalChars,
         selectedChars,
         isSelected,
+        selectionCount,
         docLength,
     };
 }
