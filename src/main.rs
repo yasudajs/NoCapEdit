@@ -76,7 +76,9 @@ fn main() {
             commands::apply_theme,
             commands::get_system_fonts,
             commands::is_debug,
-            commands::show_save_dialog
+            commands::show_save_dialog,
+            commands::count_organizable_files,
+            commands::organize_existing_files
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

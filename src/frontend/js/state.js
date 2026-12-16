@@ -30,6 +30,7 @@ export let appState = {
     invisibleCharacters: false,
     autoIndent: true,
     autoCloseBrackets: true,
+    fileOrganization: true,
     isDirty: false,
     autosaveTimer: null,
     initialized: false,
@@ -90,6 +91,7 @@ export const elements = {
     settingsDialog: null,
     homeFolderInput: null,
     browseFolderBtn: null,
+    fileOrganizationSelectModal: null,
     confirmSettingsBtn: null,
     errorDialog: null,
     errorMessage: null,
@@ -105,6 +107,11 @@ export const elements = {
     alertTitle: null,
     alertMessage: null,
     alertOkBtn: null,
+    confirmDialog: null,
+    confirmTitle: null,
+    confirmMessage: null,
+    confirmCancelBtn: null,
+    confirmOkBtn: null,
     releaseLink: null,
 };
 

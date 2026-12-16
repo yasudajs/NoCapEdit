@@ -4,7 +4,7 @@ import { invoke, openDialog, ensureTauriApi, appWindow, emit } from '../core/tau
 import { updateStatus, renderTabs, createNewTab, getCurrentTab, updateTabStatus } from './tabs.js';
 import { updateEditorMetrics, applyWordWrap, applyLineNumbers, applyRuler, applyIndentGuides, applyInvisibleCharacters, applyAutoIndent, applyAutoCloseBrackets, applyFontSize, applyLineHeight } from './editor.js';
 import { getSelection, setSelection, focusEditor, updateIndent } from './codemirror.js';
-import { autoSave, shouldDeleteEmptyFile } from '../core/fileSystem.js';
+import { autoSave, shouldDeleteEmptyFile, promptAndOrganizeExistingFiles } from '../core/fileSystem.js';
 import { applyThemeUI, applyFontFamily, loadSystemFonts } from './theme.js';
 
 import { saveApplicationSettings } from '../core/settingsManager.js';
@@ -41,6 +41,9 @@ export function openSettingsDialog(isMissingFolder = false) {
 
     if (elements.homeFolderInput) {
         elements.homeFolderInput.value = appState.homeFolder || '';
+    }
+    if (elements.fileOrganizationSelectModal) {
+        elements.fileOrganizationSelectModal.value = appState.fileOrganization ? 'true' : 'false';
     }
     if (elements.fontSizeSelectModal) {
         elements.fontSizeSelectModal.value = String(appState.savedFontSize || appState.fontSize || 20);
@@ -139,6 +142,7 @@ export function setupSettingsNavigation() {
         if (e.key === 'Tab') {
             const focusableElements = [
                 elements.browseFolderBtn,
+                elements.fileOrganizationSelectModal,
                 elements.fontFamilySelectModal,
                 elements.fontSizeSelectModal,
                 elements.lineHeightSelectModal,
@@ -180,6 +184,7 @@ export function setupSettingsNavigation() {
 
 export async function saveSettings() {
     const homeFolder = elements.homeFolderInput ? elements.homeFolderInput.value : appState.homeFolder;
+    const fileOrganization = elements.fileOrganizationSelectModal ? (elements.fileOrganizationSelectModal.value === 'true') : appState.fileOrganization;
     const fontSize = elements.fontSizeSelectModal ? parseInt(elements.fontSizeSelectModal.value, 10) : (appState.savedFontSize || appState.fontSize || 20);
     const lineHeight = elements.lineHeightSelectModal ? parseFloat(elements.lineHeightSelectModal.value) : (appState.savedLineHeight || appState.lineHeight || 1.5);
     const tabBehavior = elements.tabBehaviorSelectModal ? elements.tabBehaviorSelectModal.value : appState.tabBehavior;
@@ -193,6 +198,8 @@ export async function saveSettings() {
     const indentGuides = elements.indentGuidesSelectModal ? (elements.indentGuidesSelectModal.value === 'true') : appState.indentGuides;
     const invisibleCharacters = elements.invisibleCharactersSelectModal ? (elements.invisibleCharactersSelectModal.value === 'true') : appState.invisibleCharacters;
     const previousSaveMode = appState.saveMode;
+    const previousHomeFolder = appState.homeFolder;
+    const previousFileOrganization = appState.fileOrganization;
 
     if (!homeFolder) {
         alert(t('settings.alert.home.folder.required'));
@@ -207,6 +214,7 @@ export async function saveSettings() {
         const invisibleCharactersChanged = (appState.invisibleCharacters !== invisibleCharacters);
 
         appState.homeFolder = homeFolder;
+        appState.fileOrganization = fileOrganization;
         appState.savedFontSize = fontSize;
         appState.fontSize = fontSize;
         appState.savedLineHeight = lineHeight;
@@ -258,6 +266,17 @@ export async function saveSettings() {
             } else {
                 updateStatus(t('status.ready'));
             }
+        }
+
+        const turnedOn = (!previousFileOrganization && fileOrganization);
+        const normalizePath = (p) => (p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+        const homeFolderChangedWhileOn = (
+            fileOrganization &&
+            previousHomeFolder &&
+            normalizePath(previousHomeFolder) !== normalizePath(homeFolder)
+        );
+        if (turnedOn || homeFolderChangedWhileOn) {
+            await promptAndOrganizeExistingFiles(homeFolder);
         }
     } catch (error) {
         console.error('Failed to save settings:', error);
@@ -325,7 +344,7 @@ async function handleSaveModeSwitch(previousSaveMode, saveMode) {
         for (const tab of appState.tabs) {
             if (shouldDeleteEmptyFile(tab)) {
                 try {
-                    await invoke('delete_text_file', { filePath: tab.filePath });
+                    await invoke('delete_text_file', { filePath: tab.filePath, homeFolder: appState.homeFolder });
                     tab.filePath = '';
                 } catch (err) {
                     console.error('Failed to delete empty file on mode switch:', err);
