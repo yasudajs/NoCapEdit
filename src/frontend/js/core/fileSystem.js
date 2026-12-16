@@ -5,7 +5,7 @@ import { updateStatus, updateTabStatus, renderTabs, switchTab, createNewTab } fr
 import { syncCurrentEditorToState } from '../ui/editor.js';
 import { createTabState, getLanguageSupport, updateLanguageForFileName, getEditorView } from '../ui/codemirror.js';
 import { getFileNameFromPath, isAutoCreatedFileName, generateTimestamp, generateTabId } from '../utils/helpers.js';
-import { showSaveErrorDialog, showAlertDialog } from '../ui/dialogs.js';
+import { showSaveErrorDialog, showAlertDialog, showConfirmDialog } from '../ui/dialogs.js';
 
 let isSaveAsRunning = false;
 
@@ -130,6 +130,7 @@ export async function saveTabIfDirty(tab) {
                     homeFolder: appState.homeFolder,
                     timestamp: saveTimestamp,
                     content: tab.content,
+                    fileOrganization: appState.fileOrganization,
                 });
                 tab.filePath = file.file_path;
                 tab.fileName = file.file_name;
@@ -173,7 +174,7 @@ export async function persistTabWithRecovery(tab, contextLabel) {
 
     if (shouldDeleteEmptyFile(tab)) {
         try {
-            await invoke('delete_text_file', { filePath: tab.filePath });
+            await invoke('delete_text_file', { filePath: tab.filePath, homeFolder: appState.homeFolder });
         } catch (error) {
             console.error('Failed to delete empty file:', error);
             updateStatus(t('fs.error.deleteEmptyFile'), 'error');
@@ -510,5 +511,99 @@ export async function openFileDialog() {
 
     const paths = Array.isArray(selected) ? selected : [selected];
     await openFiles(paths);
+}
+
+/**
+ * ホームフォルダ直下の既存タイムスタンプファイルを年/月フォルダへ整理する確認と実行を行う
+ */
+export async function promptAndOrganizeExistingFiles(homeFolder) {
+    if (!ensureTauriApi() || !homeFolder) {
+        return;
+    }
+
+    try {
+        const count = await invoke('count_organizable_files', { homeFolder });
+        if (!count || count <= 0) {
+            return;
+        }
+
+        const confirmed = await showConfirmDialog(
+            t('fs.organize.confirmMessage', { count }),
+            {
+                title: t('fs.organize.confirmTitle'),
+                okText: t('fs.organize.confirmOk'),
+                cancelText: t('fs.organize.confirmCancel'),
+            }
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        // 移動前に対象フォルダ直下ファイルを開いている未保存タブを安全に保存する
+        syncCurrentEditorToState();
+        const normalizePath = (p) => (p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+        const normalizedHome = normalizePath(homeFolder);
+        for (const tab of appState.tabs) {
+            if (tab.filePath && tab.isDirty) {
+                const parentDir = normalizePath(tab.filePath.replace(/[\\/][^\\/]+$/, ''));
+                if (parentDir === normalizedHome) {
+                    try {
+                        await saveTabIfDirty(tab);
+                    } catch (saveErr) {
+                        console.error('Failed to pre-save dirty tab before organize:', saveErr);
+                    }
+                }
+            }
+        }
+
+        const result = await invoke('organize_existing_files', {
+            homeFolder,
+            timestamp: generateTimestamp(),
+        });
+
+        const movedList = Array.isArray(result?.moved) ? result.moved : [];
+        if (movedList.length > 0) {
+            const movedMap = new Map(
+                movedList.map((item) => [normalizePath(item.old_path), item.new_path])
+            );
+            for (const tab of appState.tabs) {
+                if (!tab.filePath) continue;
+                const nextPath = movedMap.get(normalizePath(tab.filePath));
+                if (nextPath) {
+                    tab.filePath = nextPath;
+                }
+            }
+            renderTabs();
+        }
+
+        const movedCount = movedList.length;
+        const skippedCount = result?.skipped_count || 0;
+
+        if (skippedCount > 0) {
+            updateStatus(
+                t('fs.organize.statusPartial', { moved: movedCount, skipped: skippedCount }),
+                'saved'
+            );
+            const alertMsg = result?.log_file_name
+                ? t('fs.organize.alertPartialMessage', {
+                    moved: movedCount,
+                    skipped: skippedCount,
+                    logFileName: result.log_file_name,
+                })
+                : t('fs.organize.alertPartialNoLog', {
+                    moved: movedCount,
+                    skipped: skippedCount,
+                });
+            await showAlertDialog(alertMsg, t('fs.organize.alertPartialTitle'));
+        } else if (movedCount > 0) {
+            updateStatus(t('fs.organize.statusSuccess', { moved: movedCount }), 'saved');
+        }
+    } catch (error) {
+        console.error('Failed to organize existing files:', error);
+        await showAlertDialog(
+            t('fs.organize.errorFailed', { error: error?.message || error })
+        );
+    }
 }
 

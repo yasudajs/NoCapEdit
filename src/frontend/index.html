@@ -105,6 +105,12 @@
                     <button id="browseFolderBtn" class="browse-btn" data-i18n="ui.dialog.settings.folder.browse">参照...</button>
                 </div>
 
+                <label for="fileOrganizationSelectModal" data-i18n="ui.dialog.settings.fileOrganization.label">ファイル整理:</label>
+                <select id="fileOrganizationSelectModal" class="settings-select" title="ファイル整理を変更" data-i18n-title="ui.tooltip.fileOrganization">
+                    <option value="true" data-i18n="ui.dialog.settings.fileOrganization.on">有効（年/月フォルダに整理）</option>
+                    <option value="false" data-i18n="ui.dialog.settings.fileOrganization.off">無効（ホームフォルダ直下）</option>
+                </select>
+
                 <label for="fontFamilySelectModal" data-i18n="ui.dialog.settings.font.label">フォント:</label>
                 <select id="fontFamilySelectModal" class="font-select" title="フォントを変更" data-i18n-title="ui.tooltip.fontSelect">
                     <option value="default" data-i18n="ui.dialog.settings.font.default">デフォルト (Monospace)</option>
@@ -251,10 +257,24 @@
         <div class="dialog-box">
             <h2 id="alertTitle" data-i18n="ui.dialog.alert.title">お知らせ</h2>
             <div class="dialog-content">
-                <p id="alertMessage"></p>
+                <p id="alertMessage" style="white-space: pre-line;"></p>
             </div>
             <div class="dialog-actions">
                 <button id="alertOkBtn" class="btn-primary" data-i18n="ui.dialog.alert.ok">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 確認モーダルダイアログ -->
+    <div id="confirmDialog" class="dialog-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+        <div class="dialog-box">
+            <h2 id="confirmTitle" data-i18n="ui.dialog.confirm.title">確認</h2>
+            <div class="dialog-content">
+                <p id="confirmMessage" style="white-space: pre-line;"></p>
+            </div>
+            <div class="dialog-actions">
+                <button id="confirmCancelBtn" class="btn-secondary" data-i18n="ui.dialog.confirm.cancel">キャンセル</button>
+                <button id="confirmOkBtn" class="btn-primary" data-i18n="ui.dialog.confirm.ok">OK</button>
             </div>
         </div>
     </div>

@@ -9,6 +9,7 @@ const DEFAULT_FONT_FAMILY: &str = "default";
 const DEFAULT_LINE_HEIGHT: f32 = 1.5;
 const DEFAULT_TAB_BEHAVIOR: &str = "tab4";
 const DEFAULT_SAVE_MODE: &str = "auto";
+const DEFAULT_FILE_ORGANIZATION: bool = true;
 
 // パス・ファイル関連設定
 pub const APP_DIR_NAME: &str = "NoCapEdit";
@@ -45,6 +46,8 @@ pub struct AppSettings {
     pub auto_indent: bool,
     #[serde(default = "default_auto_close_brackets")]
     pub auto_close_brackets: bool,
+    #[serde(default = "default_file_organization_legacy")]
+    pub file_organization: bool,
 }
 
 fn default_theme() -> String {
@@ -103,6 +106,10 @@ fn default_auto_close_brackets() -> bool {
     true
 }
 
+fn default_file_organization_legacy() -> bool {
+    false
+}
+
 #[derive(Debug, Serialize)]
 pub struct SettingsResponse {
     pub home_folder: String,
@@ -120,6 +127,7 @@ pub struct SettingsResponse {
     pub invisible_characters: bool,
     pub auto_indent: bool,
     pub auto_close_brackets: bool,
+    pub file_organization: bool,
     pub is_first_launch: bool,
     pub home_folder_exists: bool,
     pub app_version: String,
@@ -196,6 +204,7 @@ impl Default for AppSettings {
             invisible_characters: default_invisible_characters(),
             auto_indent: default_auto_indent(),
             auto_close_brackets: default_auto_close_brackets(),
+            file_organization: DEFAULT_FILE_ORGANIZATION,
         }
     }
 }
@@ -355,5 +364,26 @@ mod tests {
         let parsed_false: AppSettings = serde_json::from_str(json_false).unwrap();
         assert_eq!(parsed_false.auto_indent, false);
         assert_eq!(parsed_false.auto_close_brackets, false);
+    }
+
+    #[test]
+    fn test_file_organization_default_and_deserialize() {
+        // 新規デフォルト値は true（有効）
+        let s = AppSettings::default();
+        assert_eq!(s.file_organization, true);
+
+        // 既存 config.json（file_organization キー欠落）は false（無効）にフォールバック
+        let json_missing = r#"{"home_folder":"C:\\temp"}"#;
+        let parsed: AppSettings = serde_json::from_str(json_missing).unwrap();
+        assert_eq!(parsed.file_organization, false);
+
+        // 明示的に true / false が指定されている場合はそのままパース
+        let json_true = r#"{"home_folder":"C:\\temp","file_organization":true}"#;
+        let parsed_true: AppSettings = serde_json::from_str(json_true).unwrap();
+        assert_eq!(parsed_true.file_organization, true);
+
+        let json_false = r#"{"home_folder":"C:\\temp","file_organization":false}"#;
+        let parsed_false: AppSettings = serde_json::from_str(json_false).unwrap();
+        assert_eq!(parsed_false.file_organization, false);
     }
 }

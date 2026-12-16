@@ -18,6 +18,82 @@ fn normalize_crlf(content: &str) -> String {
     lf.replace('\n', "\r\n")
 }
 
+fn is_valid_month(mm: &str) -> bool {
+    matches!(mm.parse::<u32>(), Ok(1..=12))
+}
+
+fn parse_timestamp_year_month(timestamp: &str) -> Option<(String, String)> {
+    let bytes = timestamp.as_bytes();
+    if bytes.len() != 15 || bytes[8] != b'_' {
+        return None;
+    }
+    if !bytes[0..8].iter().all(|b| b.is_ascii_digit())
+        || !bytes[9..15].iter().all(|b| b.is_ascii_digit())
+    {
+        return None;
+    }
+    let yyyy = &timestamp[0..4];
+    let mm = &timestamp[4..6];
+    if !is_valid_month(mm) {
+        return None;
+    }
+    Some((yyyy.to_string(), mm.to_string()))
+}
+
+fn parse_organizable_file_year_month(file_name: &str) -> Option<(String, String)> {
+    let stem = file_name.strip_suffix(FILE_EXTENSION)?;
+    let (ts_part, seq_part) = match stem.len() {
+        15 => (stem, None),
+        17..=18 => {
+            if stem.as_bytes()[15] != b'_' {
+                return None;
+            }
+            (&stem[..15], Some(&stem[16..]))
+        }
+        _ => return None,
+    };
+
+    if let Some(seq) = seq_part {
+        if seq.is_empty() || !seq.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+    }
+
+    parse_timestamp_year_month(ts_part)
+}
+
+fn resolve_target_dir(home_folder: &Path, timestamp: &str, file_organization: bool) -> PathBuf {
+    if file_organization {
+        if let Some((yyyy, mm)) = parse_timestamp_year_month(timestamp) {
+            return home_folder.join(yyyy).join(mm);
+        }
+    }
+    home_folder.to_path_buf()
+}
+
+fn cleanup_empty_parent_dirs(file_path: &Path, home_folder: &Path) {
+    let Ok(canonical_home) = fs::canonicalize(home_folder) else {
+        return;
+    };
+
+    let mut current = file_path.parent();
+    for _ in 0..2 {
+        let Some(dir) = current else {
+            break;
+        };
+        let Ok(canonical_dir) = fs::canonicalize(dir) else {
+            break;
+        };
+        if canonical_dir == canonical_home || !canonical_dir.starts_with(&canonical_home) {
+            break;
+        }
+        if fs::remove_dir(dir).is_err() {
+            break;
+        }
+        current = dir.parent();
+    }
+}
+
 fn next_available_file_path(home_folder: &Path, timestamp: &str) -> Result<(String, PathBuf), String> {
     let base = timestamp.to_string();
     let mut index = 0u32;
@@ -60,6 +136,7 @@ pub fn get_settings() -> SettingsResponse {
         invisible_characters: settings.invisible_characters,
         auto_indent: settings.auto_indent,
         auto_close_brackets: settings.auto_close_brackets,
+        file_organization: settings.file_organization,
         is_first_launch: !AppSettings::exists(),
         home_folder_exists: settings.home_folder.exists(),
         app_version: env!("CARGO_PKG_VERSION").to_string(),
@@ -81,14 +158,16 @@ pub fn create_and_save_file(
     home_folder: PathBuf,
     timestamp: String,
     content: String,
+    file_organization: Option<bool>,
 ) -> Result<FileInfo, String> {
-    fs::create_dir_all(&home_folder).map_err(|e| e.to_string())?;
+    let target_dir = resolve_target_dir(&home_folder, &timestamp, file_organization.unwrap_or(false));
+    fs::create_dir_all(&target_dir).map_err(|e| e.to_string())?;
 
-    let (file_name, file_path) = next_available_file_path(&home_folder, &timestamp)?;
+    let (file_name, file_path) = next_available_file_path(&target_dir, &timestamp)?;
 
     // 内容を正規化してアトミック書き込み
     let normalized = normalize_crlf(&content);
-    let mut tmp = NamedTempFile::new_in(&home_folder).map_err(|e| e.to_string())?;
+    let mut tmp = NamedTempFile::new_in(&target_dir).map_err(|e| e.to_string())?;
     tmp.write_all(normalized.as_bytes()).map_err(|e| e.to_string())?;
     tmp.persist(&file_path).map_err(|e| e.to_string())?;
 
@@ -237,11 +316,175 @@ pub fn save_text_file(
 }
 
 #[tauri::command]
-pub fn delete_text_file(file_path: PathBuf) -> Result<(), String> {
+pub fn delete_text_file(
+    file_path: PathBuf,
+    home_folder: Option<PathBuf>,
+) -> Result<(), String> {
     if file_path.exists() {
-        fs::remove_file(file_path).map_err(|e| e.to_string())?;
+        fs::remove_file(&file_path).map_err(|e| e.to_string())?;
+    }
+    if let Some(ref home) = home_folder {
+        cleanup_empty_parent_dirs(&file_path, home);
     }
     Ok(())
+}
+
+#[derive(Debug, Serialize)]
+pub struct MovedFileInfo {
+    pub old_path: String,
+    pub new_path: String,
+    pub file_name: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct OrganizeResult {
+    pub moved: Vec<MovedFileInfo>,
+    pub skipped_count: usize,
+    pub log_file_name: Option<String>,
+}
+
+struct SkippedFileInfo {
+    file_name: String,
+    target_path: String,
+    reason: String,
+}
+
+fn collect_organizable_files(home_folder: &Path) -> Result<Vec<(String, PathBuf, String, String)>, String> {
+    if !home_folder.exists() {
+        return Ok(Vec::new());
+    }
+
+    let entries = fs::read_dir(home_folder).map_err(|e| e.to_string())?;
+    let mut files = Vec::new();
+
+    for entry in entries {
+        let Ok(entry) = entry else {
+            continue;
+        };
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if !file_type.is_file() {
+            continue;
+        }
+        let file_name = entry.file_name().to_string_lossy().to_string();
+        if let Some((yyyy, mm)) = parse_organizable_file_year_month(&file_name) {
+            files.push((file_name, entry.path(), yyyy, mm));
+        }
+    }
+
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(files)
+}
+
+fn write_organize_skipped_log(
+    home_folder: &Path,
+    timestamp: &str,
+    skipped: &[SkippedFileInfo],
+) -> Result<String, String> {
+    let mut index = 0u32;
+    let (log_name, log_path) = loop {
+        let candidate = if index == 0 {
+            format!("file_organize_skipped_{}.txt", timestamp)
+        } else {
+            format!("file_organize_skipped_{}_{}.txt", timestamp, index)
+        };
+        let path = home_folder.join(&candidate);
+        if !path.exists() {
+            break (candidate, path);
+        }
+        index += 1;
+    };
+
+    let mut lines = vec![
+        "NoCapEdit ファイル整理 スキップ一覧".to_string(),
+        format!("実行日時: {}", timestamp),
+        format!("対象フォルダ: {}", home_folder.to_string_lossy()),
+        format!("スキップ件数: {}", skipped.len()),
+        String::new(),
+    ];
+
+    for item in skipped {
+        lines.push(format!("- {}", item.file_name));
+        lines.push(format!("  移動先: {}", item.target_path));
+        lines.push(format!("  理由: {}", item.reason));
+    }
+
+    let content = normalize_crlf(&lines.join("\n"));
+    let mut tmp = NamedTempFile::new_in(home_folder).map_err(|e| e.to_string())?;
+    tmp.write_all(content.as_bytes()).map_err(|e| e.to_string())?;
+    tmp.persist(&log_path).map_err(|e| e.to_string())?;
+
+    Ok(log_name)
+}
+
+#[tauri::command]
+pub fn count_organizable_files(home_folder: PathBuf) -> Result<usize, String> {
+    let files = collect_organizable_files(&home_folder)?;
+    Ok(files.len())
+}
+
+#[tauri::command]
+pub fn organize_existing_files(
+    home_folder: PathBuf,
+    timestamp: String,
+) -> Result<OrganizeResult, String> {
+    let files = collect_organizable_files(&home_folder)?;
+    let mut moved = Vec::new();
+    let mut skipped = Vec::new();
+
+    for (file_name, old_path, yyyy, mm) in files {
+        let target_dir = home_folder.join(&yyyy).join(&mm);
+        let target_path = target_dir.join(&file_name);
+
+        if target_path.exists() {
+            skipped.push(SkippedFileInfo {
+                file_name,
+                target_path: target_path.to_string_lossy().to_string(),
+                reason: "移動先に同名ファイルが既に存在します".to_string(),
+            });
+            continue;
+        }
+
+        if let Err(e) = fs::create_dir_all(&target_dir) {
+            skipped.push(SkippedFileInfo {
+                file_name,
+                target_path: target_path.to_string_lossy().to_string(),
+                reason: e.to_string(),
+            });
+            continue;
+        }
+
+        match fs::rename(&old_path, &target_path) {
+            Ok(()) => {
+                moved.push(MovedFileInfo {
+                    old_path: old_path.to_string_lossy().to_string(),
+                    new_path: target_path.to_string_lossy().to_string(),
+                    file_name,
+                });
+            }
+            Err(e) => {
+                skipped.push(SkippedFileInfo {
+                    file_name,
+                    target_path: target_path.to_string_lossy().to_string(),
+                    reason: e.to_string(),
+                });
+            }
+        }
+    }
+
+    let skipped_count = skipped.len();
+    let log_file_name = if skipped_count > 0 {
+        Some(write_organize_skipped_log(&home_folder, &timestamp, &skipped)?)
+    } else {
+        None
+    };
+
+    Ok(OrganizeResult {
+        moved,
+        skipped_count,
+        log_file_name,
+    })
 }
 
 #[tauri::command]
@@ -406,6 +649,140 @@ mod tests {
         save_text_file(file_path.clone(), "Updated\r\nContent".to_string(), None).unwrap();
         let content2 = fs::read_to_string(&file_path).unwrap();
         assert_eq!(content2, "Updated\r\nContent");
+    }
+
+    #[test]
+    fn test_resolve_target_dir() {
+        let home = PathBuf::from("C:\\Users\\test\\Documents\\nce");
+
+        // 有効かつ正常なタイムスタンプ -> home/yyyy/mm
+        assert_eq!(
+            resolve_target_dir(&home, "20261216_143103", true),
+            home.join("2026").join("12")
+        );
+
+        // 無効 -> home 直下
+        assert_eq!(
+            resolve_target_dir(&home, "20261216_143103", false),
+            home
+        );
+
+        // 不正な月（13月、00月）や不正フォーマット -> home 直下へフォールバック
+        assert_eq!(
+            resolve_target_dir(&home, "20261316_143103", true),
+            home
+        );
+        assert_eq!(
+            resolve_target_dir(&home, "20260016_143103", true),
+            home
+        );
+        assert_eq!(
+            resolve_target_dir(&home, "invalid_ts", true),
+            home
+        );
+    }
+
+    #[test]
+    fn test_count_organizable_files() {
+        let temp_dir = TempDir::new().unwrap();
+        let home = temp_dir.path();
+
+        // 対象ファイル
+        File::create(home.join("20261216_143103.nctx")).unwrap();
+        File::create(home.join("20261216_143103_1.nctx")).unwrap();
+        File::create(home.join("20250101_000000_12.nctx")).unwrap();
+
+        // 対象外ファイル（任意名、不正月、別拡張子、サブフォルダ内）
+        File::create(home.join("memo.nctx")).unwrap();
+        File::create(home.join("20261301_000000.nctx")).unwrap();
+        File::create(home.join("20261216_143103.txt")).unwrap();
+        File::create(home.join("file_organize_skipped_20261216_143103.txt")).unwrap();
+        fs::create_dir_all(home.join("2026").join("12")).unwrap();
+        File::create(home.join("2026").join("12").join("20261201_100000.nctx")).unwrap();
+
+        let count = count_organizable_files(home.to_path_buf()).unwrap();
+        assert_eq!(count, 3);
+    }
+
+    #[test]
+    fn test_organize_existing_files_success_and_conflict() {
+        let temp_dir = TempDir::new().unwrap();
+        let home = temp_dir.path();
+
+        // 1. 全成功ケース（ログ未作成）
+        File::create(home.join("20261101_090000.nctx")).unwrap();
+        let res1 = organize_existing_files(home.to_path_buf(), "20261216_150000".to_string()).unwrap();
+        assert_eq!(res1.moved.len(), 1);
+        assert_eq!(res1.skipped_count, 0);
+        assert!(res1.log_file_name.is_none());
+        assert!(!home.join("20261101_090000.nctx").exists());
+        assert!(home.join("2026").join("11").join("20261101_090000.nctx").exists());
+
+        // 2. 同名衝突スキップケース（ログ作成）
+        fs::create_dir_all(home.join("2026").join("12")).unwrap();
+        fs::write(home.join("2026").join("12").join("20261216_143103.nctx"), "existing").unwrap();
+        fs::write(home.join("20261216_143103.nctx"), "duplicate").unwrap();
+        fs::write(home.join("20261216_143200.nctx"), "movable").unwrap();
+
+        let res2 = organize_existing_files(home.to_path_buf(), "20261216_150100".to_string()).unwrap();
+        assert_eq!(res2.moved.len(), 1);
+        assert_eq!(res2.moved[0].file_name, "20261216_143200.nctx");
+        assert_eq!(res2.skipped_count, 1);
+        let log_name = res2.log_file_name.expect("log file should be created");
+        assert_eq!(log_name, "file_organize_skipped_20261216_150100.txt");
+        assert!(home.join(&log_name).exists());
+        // 既存ファイルは上書きされない
+        assert_eq!(
+            fs::read_to_string(home.join("2026").join("12").join("20261216_143103.nctx")).unwrap(),
+            "existing"
+        );
+        // 衝突した直下ファイルもそのまま残る
+        assert!(home.join("20261216_143103.nctx").exists());
+    }
+
+    #[test]
+    fn test_cleanup_empty_parent_dirs_and_guards() {
+        let temp_dir = TempDir::new().unwrap();
+        let home = temp_dir.path().join("nce");
+        fs::create_dir_all(&home).unwrap();
+
+        // 1. 空 mm + 空 yyyy が削除され、home は保護される
+        let dir_2026_12 = home.join("2026").join("12");
+        fs::create_dir_all(&dir_2026_12).unwrap();
+        let file1 = dir_2026_12.join("20261216_100000.nctx");
+        File::create(&file1).unwrap();
+        delete_text_file(file1, Some(home.clone())).unwrap();
+        assert!(!dir_2026_12.exists());
+        assert!(!home.join("2026").exists());
+        assert!(home.exists());
+
+        // 2. 同月に他ファイルがある場合は mm も yyyy も残る
+        let dir_2026_11 = home.join("2026").join("11");
+        fs::create_dir_all(&dir_2026_11).unwrap();
+        let file2 = dir_2026_11.join("20261101_100000.nctx");
+        let file3 = dir_2026_11.join("20261102_100000.nctx");
+        File::create(&file2).unwrap();
+        File::create(&file3).unwrap();
+        delete_text_file(file2, Some(home.clone())).unwrap();
+        assert!(dir_2026_11.exists());
+        assert!(file3.exists());
+
+        // 3. 同年に他月がある場合は mm のみ消え yyyy は残る
+        let dir_2026_10 = home.join("2026").join("10");
+        fs::create_dir_all(&dir_2026_10).unwrap();
+        let file4 = dir_2026_10.join("20261001_100000.nctx");
+        File::create(&file4).unwrap();
+        delete_text_file(file4, Some(home.clone())).unwrap();
+        assert!(!dir_2026_10.exists());
+        assert!(home.join("2026").exists());
+
+        // 4. home 外のファイルは空フォルダ削除を行わない
+        let external_dir = temp_dir.path().join("external").join("sub");
+        fs::create_dir_all(&external_dir).unwrap();
+        let ext_file = external_dir.join("20261216_100000.nctx");
+        File::create(&ext_file).unwrap();
+        delete_text_file(ext_file, Some(home.clone())).unwrap();
+        assert!(external_dir.exists());
     }
 }
 

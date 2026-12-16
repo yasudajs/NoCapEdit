@@ -24,7 +24,8 @@ export async function saveApplicationSettings() {
                 indent_guides: appState.indentGuides,
                 invisible_characters: appState.invisibleCharacters,
                 auto_indent: appState.autoIndent,
-                auto_close_brackets: appState.autoCloseBrackets
+                auto_close_brackets: appState.autoCloseBrackets,
+                file_organization: appState.fileOrganization
             }
         });
     } catch (error) {

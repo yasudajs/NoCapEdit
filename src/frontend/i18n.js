@@ -106,18 +106,30 @@ const DICT = {
                 fileTooLarge: "ファイルサイズが上限（10MB）を超えているため開けません",
                 binaryFileNotSupported: "バイナリファイルのため開けません"
             },
-            status: {
-                saving: "保存中...",
-                saved: "保存済み",
-                savedAs: "{fileName} として保存しました",
-                saveFailed: "保存失敗",
-                aborted: "処理を中止しました",
-                created: "{prefix}{fileName} を作成",
-                loading: "ファイルを読み込み中...",
-                opened: "{fileName} を開きました",
-                openBatch: "{count}件のファイルを開きました",
-                loadFailed: "ファイル読み込み失敗"
-            },
+                status: {
+                    saving: "保存中...",
+                    saved: "保存済み",
+                    savedAs: "{fileName} として保存しました",
+                    saveFailed: "保存失敗",
+                    aborted: "処理を中止しました",
+                    created: "{prefix}{fileName} を作成",
+                    loading: "ファイルを読み込み中...",
+                    opened: "{fileName} を開きました",
+                    openBatch: "{count}件のファイルを開きました",
+                    loadFailed: "ファイル読み込み失敗"
+                },
+                organize: {
+                    confirmTitle: "既存ファイルの整理",
+                    confirmMessage: "ホームフォルダ直下にタイムスタンプ名のファイルが {count} 件あります。\n年/月フォルダ（yyyy/mm）に整理しますか？",
+                    confirmOk: "整理する",
+                    confirmCancel: "しない",
+                    statusSuccess: "{moved} 件のファイルを年/月フォルダへ整理しました",
+                    statusPartial: "{moved} 件を整理しました（{skipped} 件スキップ）",
+                    alertPartialTitle: "ファイル整理結果",
+                    alertPartialMessage: "{moved} 件のファイルを整理しました。\n移動できなかった {skipped} 件の一覧をホームフォルダへ出力しました:\n{logFileName}",
+                    alertPartialNoLog: "{moved} 件のファイルを整理しました（{skipped} 件は移動できませんでした）。",
+                    errorFailed: "ファイル整理に失敗しました: {error}"
+                },
             filter: {
                 nctx: "NoCapEdit Text (*.nctx)",
                 txt: "Text Files (*.txt)",
@@ -235,6 +247,7 @@ const DICT = {
                 ruler: "ルーラーの表示を変更",
                 indentGuides: "インデントガイドの表示を変更",
                 invisibleChars: "不可視文字の表示を変更",
+                fileOrganization: "ファイル整理を変更",
                 theme: "テーマを変更"
             },
             dialog: {
@@ -247,6 +260,11 @@ const DICT = {
                     folder: {
                         label: "ホームフォルダ:",
                         browse: "参照..."
+                    },
+                    fileOrganization: {
+                        label: "ファイル整理:",
+                        on: "有効（年/月フォルダに整理）",
+                        off: "無効（ホームフォルダ直下）"
                     },
                     font: {
                         label: "フォント:",
@@ -329,6 +347,11 @@ const DICT = {
                 alert: {
                     title: "お知らせ",
                     ok: "OK"
+                },
+                confirm: {
+                    title: "確認",
+                    ok: "OK",
+                    cancel: "キャンセル"
                 }
             }
         }

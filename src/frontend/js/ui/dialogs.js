@@ -78,3 +78,86 @@ export function showAlertDialog(message, title = null) {
     });
 }
 
+export function showConfirmDialog(message, options = {}) {
+    return new Promise((resolve) => {
+        if (!elements.confirmDialog) {
+            console.warn('confirmDialog element not found');
+            resolve(false);
+            return;
+        }
+
+        const { title = null, okText = null, cancelText = null } = options;
+        elements.confirmTitle.textContent = title || t('ui.dialog.confirm.title');
+        elements.confirmMessage.textContent = message;
+        if (elements.confirmOkBtn) {
+            elements.confirmOkBtn.textContent = okText || t('ui.dialog.confirm.ok');
+        }
+        if (elements.confirmCancelBtn) {
+            elements.confirmCancelBtn.textContent = cancelText || t('ui.dialog.confirm.cancel');
+        }
+
+        elements.confirmDialog.classList.remove('hidden');
+
+        if (elements.confirmOkBtn) {
+            elements.confirmOkBtn.focus();
+        }
+
+        const onOk = () => {
+            cleanup();
+            resolve(true);
+        };
+
+        const onCancel = () => {
+            cleanup();
+            resolve(false);
+        };
+
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                onCancel();
+                return;
+            }
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                e.stopPropagation();
+                if (document.activeElement === elements.confirmCancelBtn) {
+                    onCancel();
+                } else {
+                    onOk();
+                }
+                return;
+            }
+            if (e.key === 'Tab' && elements.confirmCancelBtn && elements.confirmOkBtn) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (document.activeElement === elements.confirmOkBtn) {
+                    elements.confirmCancelBtn.focus();
+                } else {
+                    elements.confirmOkBtn.focus();
+                }
+            }
+        };
+
+        function cleanup() {
+            elements.confirmDialog.classList.add('hidden');
+            if (elements.confirmOkBtn) {
+                elements.confirmOkBtn.removeEventListener('click', onOk);
+            }
+            if (elements.confirmCancelBtn) {
+                elements.confirmCancelBtn.removeEventListener('click', onCancel);
+            }
+            window.removeEventListener('keydown', onKeyDown, true);
+        }
+
+        if (elements.confirmOkBtn) {
+            elements.confirmOkBtn.addEventListener('click', onOk);
+        }
+        if (elements.confirmCancelBtn) {
+            elements.confirmCancelBtn.addEventListener('click', onCancel);
+        }
+        window.addEventListener('keydown', onKeyDown, true);
+    });
+}
+

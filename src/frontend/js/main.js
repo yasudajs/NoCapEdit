@@ -84,6 +84,7 @@ async function init() {
         appState.invisibleCharacters = settings.invisible_characters !== undefined ? settings.invisible_characters : false;
         appState.autoIndent = settings.auto_indent !== undefined ? settings.auto_indent : true;
         appState.autoCloseBrackets = settings.auto_close_brackets !== undefined ? settings.auto_close_brackets : true;
+        appState.fileOrganization = settings.file_organization !== undefined ? settings.file_organization : false;
 
         if (elements.fontSizeSelectModal) {
             elements.fontSizeSelectModal.value = String(appState.fontSize);
@@ -120,6 +121,9 @@ async function init() {
         }
         if (elements.invisibleCharactersSelectModal) {
             elements.invisibleCharactersSelectModal.value = String(appState.invisibleCharacters);
+        }
+        if (elements.fileOrganizationSelectModal) {
+            elements.fileOrganizationSelectModal.value = String(appState.fileOrganization);
         }
 
         // アプリケーションタイトルの動的設定
@@ -328,6 +332,11 @@ function setupUIEventListeners() {
     }
     if (elements.invisibleCharactersSelectModal) {
         elements.invisibleCharactersSelectModal.addEventListener('change', async (e) => {
+            await saveSettings();
+        });
+    }
+    if (elements.fileOrganizationSelectModal) {
+        elements.fileOrganizationSelectModal.addEventListener('change', async () => {
             await saveSettings();
         });
     }
