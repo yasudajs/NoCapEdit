@@ -1286,8 +1286,14 @@ export const baseTheme = EditorView.theme({
         caretColor: "var(--accent)",
     },
     ".cm-line": {
-        padding: "0 16px 0 var(--cm-line-pad-left, 16px)",
+        padding: "0 var(--cm-line-pad-right, 16px) 0 var(--cm-line-pad-left, 16px)",
         position: "relative",
+    },
+    ".cm-content.cm-lineWrapping": {
+        overflowX: "clip",
+    },
+    ".cm-lineWrapping .cm-line": {
+        "--cm-line-pad-right": "max(16px, 1.2em)",
     },
     ".cm-indent-guides": {
         position: "absolute",
