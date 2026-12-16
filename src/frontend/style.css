@@ -612,6 +612,17 @@ body.ruler-marker-dragging * {
     opacity: 0.85;
 }
 
+/* 折り返し有効時は改行記号・段落内改行記号のレイアウト幅を0にし、記号単独での折り返しを防止する */
+.cm-lineWrapping .cm-invisible-newline,
+.cm-lineWrapping .cm-invisible-softbreak {
+    width: 0;
+    margin-left: 0;
+    padding: 0;
+    overflow: visible;
+    white-space: nowrap;
+    text-indent: 2px;
+}
+
 .cm-softbreak-hidden {
     display: inline-block;
     width: 0;
@@ -697,7 +708,16 @@ body.ruler-marker-dragging * {
 }
 
 .editor .cm-line {
-    padding: 0 16px 0 var(--cm-line-pad-left, 16px);
+    padding: 0 var(--cm-line-pad-right, 16px) 0 var(--cm-line-pad-left, 16px);
+}
+
+/* 折り返し有効時はフォントサイズに応じた右余白を確保し、幅0の改行記号の見切れと横スクロール発生を防止 */
+.editor .cm-content.cm-lineWrapping {
+    overflow-x: clip;
+}
+
+.editor .cm-lineWrapping .cm-line {
+    --cm-line-pad-right: max(16px, 1.2em);
 }
 
 .editor .cm-cursor {
