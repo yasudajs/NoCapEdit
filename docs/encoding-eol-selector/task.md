@@ -1,8 +1,8 @@
 # タスクリスト: 文字コード・改行コードの表示・変更・保存時選択機能 (v2.19.0)
 
 - [x] 作業用ブランチ (`feat/encoding-eol-selector`) 作成と実装計画書の移動 (`docs/encoding-eol-selector/`)
-- [ ] バージョン番号の更新（5ファイルセット: `2.18.1` → `2.19.0`）
-- [ ] `docs/spec.md` の更新
+- [x] バージョン番号の更新（5ファイルセット: `2.18.1` → `2.19.0`）
+- [x] `docs/spec.md` の更新
 - [ ] バックエンド (Rust) の実装
   - [ ] `Cargo.toml` に `windows` クレート依存追加
   - [ ] `src/settings.rs` に `default_encoding` / `default_eol` 追加・サニタイズ・テスト
