@@ -723,6 +723,8 @@ pub async fn show_save_dialog(
     default_eol: Option<String>,
     encoding_label: Option<String>,
     eol_label: Option<String>,
+    encoding_option_labels: Option<Vec<String>>,
+    eol_option_labels: Option<Vec<String>>,
 ) -> Result<Option<SaveDialogResult>, String> {
     // Windows の「文字の入力中にポインターを非表示にする」状態を強制解除するため、
     // ダイアログ起動直前および OS のコモンダイアログウィンドウが生成・前面化されるタイミング（100ms後）に
@@ -741,6 +743,8 @@ pub async fn show_save_dialog(
         sanitize_eol(default_eol.as_deref().unwrap_or("CRLF")),
         encoding_label.unwrap_or_else(|| "文字コード:".to_string()),
         eol_label.unwrap_or_else(|| "改行コード:".to_string()),
+        encoding_option_labels,
+        eol_option_labels,
     )
     .await
 }

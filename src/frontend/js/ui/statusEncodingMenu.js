@@ -12,6 +12,7 @@ let activeMenuType = null; // 'eol' | 'encoding' | null
 export function closeStatusPopupMenu(shouldFocusEditor = false) {
     if (!elements.statusPopupMenu) return;
     elements.statusPopupMenu.classList.add('hidden');
+    elements.statusPopupMenu.classList.remove('compact');
     elements.statusPopupMenu.innerHTML = '';
     if (elements.statusEolBtn) elements.statusEolBtn.classList.remove('active');
     if (elements.statusEncodingBtn) elements.statusEncodingBtn.classList.remove('active');
@@ -81,10 +82,12 @@ function openEolMenu() {
 
     const currentEol = tab.eol || appState.defaultEol || 'CRLF';
     const menu = elements.statusPopupMenu;
+    menu.classList.add('compact');
     menu.appendChild(createMenuHeader(t('status.menu.eolTitle')));
     for (const eol of EOL_OPTIONS) {
+        const label = t(`status.eolOption.${eol}`);
         menu.appendChild(
-            createMenuItem(eol, eol === currentEol, async () => {
+            createMenuItem(label, eol === currentEol, async () => {
                 await changeTabEol(tab, eol);
             })
         );
@@ -108,11 +111,13 @@ function openEncodingMenu() {
 
     const currentEncoding = tab.encoding || appState.defaultEncoding || 'UTF-8';
     const menu = elements.statusPopupMenu;
+    menu.classList.remove('compact');
 
     menu.appendChild(createMenuHeader(t('status.menu.convertTitle')));
     for (const enc of ENCODING_OPTIONS) {
+        const label = enc === 'UTF-8(BOM)' ? t('status.encodingOption.utf8Bom') : enc;
         menu.appendChild(
-            createMenuItem(enc, enc === currentEncoding, async () => {
+            createMenuItem(label, enc === currentEncoding, async () => {
                 await changeTabEncoding(tab, enc);
             })
         );
@@ -122,8 +127,9 @@ function openEncodingMenu() {
         menu.appendChild(createMenuDivider());
         menu.appendChild(createMenuHeader(t('status.menu.reopenTitle')));
         for (const enc of ENCODING_OPTIONS) {
+            const label = enc === 'UTF-8(BOM)' ? t('status.encodingOption.utf8Bom') : enc;
             menu.appendChild(
-                createMenuItem(enc, false, async () => {
+                createMenuItem(label, false, async () => {
                     await reopenTabWithEncoding(tab, enc);
                 })
             );
