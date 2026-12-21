@@ -7,6 +7,7 @@ mod settings;
 use settings::{AppSettings, APP_DIR_NAME};
 mod commands;
 mod cli;
+mod save_dialog;
 mod theme;
 use tauri::Manager;
 
@@ -69,7 +70,9 @@ fn main() {
             commands::save_settings,
             commands::create_and_save_file,
             commands::read_text_file,
+            commands::read_text_file_with_encoding,
             commands::save_text_file,
+            commands::check_unmappable_chars,
             commands::delete_text_file,
             commands::exit_app,
             commands::get_launch_file,

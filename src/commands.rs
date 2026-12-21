@@ -1,10 +1,11 @@
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use tempfile::NamedTempFile;
 
-use crate::settings::{AppSettings, SettingsResponse};
+use crate::save_dialog::{show_save_dialog_with_options, DialogFilterInput, SaveDialogResult};
+use crate::settings::{sanitize_encoding, sanitize_eol, AppSettings, SettingsResponse};
 use crate::FILE_EXTENSION;
 
 #[derive(Debug, Serialize)]
@@ -14,8 +15,57 @@ pub struct FileInfo {
 }
 
 fn normalize_crlf(content: &str) -> String {
+    normalize_eol(content, Some("CRLF"))
+}
+
+fn normalize_eol(content: &str, eol: Option<&str>) -> String {
     let lf = content.replace("\r\n", "\n").replace('\r', "\n");
-    lf.replace('\n', "\r\n")
+    match eol {
+        Some("LF") | Some("lf") => lf,
+        Some("CR") | Some("cr") => lf.replace('\n', "\r"),
+        _ => lf.replace('\n', "\r\n"),
+    }
+}
+
+fn detect_eol(content: &str, default_eol: Option<&str>) -> String {
+    let mut crlf_count = 0usize;
+    let mut lf_count = 0usize;
+    let mut cr_count = 0usize;
+
+    let bytes = content.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\r' => {
+                if i + 1 < bytes.len() && bytes[i + 1] == b'\n' {
+                    crlf_count += 1;
+                    i += 2;
+                    continue;
+                } else {
+                    cr_count += 1;
+                }
+            }
+            b'\n' => {
+                lf_count += 1;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+
+    if crlf_count == 0 && lf_count == 0 && cr_count == 0 {
+        return default_eol
+            .map(sanitize_eol)
+            .unwrap_or_else(|| "CRLF".to_string());
+    }
+
+    if crlf_count >= lf_count && crlf_count >= cr_count {
+        "CRLF".to_string()
+    } else if lf_count >= cr_count {
+        "LF".to_string()
+    } else {
+        "CR".to_string()
+    }
 }
 
 fn is_valid_month(mm: &str) -> bool {
@@ -137,6 +187,8 @@ pub fn get_settings() -> SettingsResponse {
         auto_indent: settings.auto_indent,
         auto_close_brackets: settings.auto_close_brackets,
         file_organization: settings.file_organization,
+        default_encoding: settings.default_encoding,
+        default_eol: settings.default_eol,
         is_first_launch: !AppSettings::exists(),
         home_folder_exists: settings.home_folder.exists(),
         app_version: env!("CARGO_PKG_VERSION").to_string(),
@@ -159,16 +211,18 @@ pub fn create_and_save_file(
     timestamp: String,
     content: String,
     file_organization: Option<bool>,
+    encoding: Option<String>,
+    eol: Option<String>,
 ) -> Result<FileInfo, String> {
     let target_dir = resolve_target_dir(&home_folder, &timestamp, file_organization.unwrap_or(false));
     fs::create_dir_all(&target_dir).map_err(|e| e.to_string())?;
 
     let (file_name, file_path) = next_available_file_path(&target_dir, &timestamp)?;
 
-    // 内容を正規化してアトミック書き込み
-    let normalized = normalize_crlf(&content);
+    // 指定の文字コード・改行コードで正規化してアトミック書き込み
+    let encoded_bytes = encode_content(&content, encoding.as_deref(), eol.as_deref());
     let mut tmp = NamedTempFile::new_in(&target_dir).map_err(|e| e.to_string())?;
-    tmp.write_all(normalized.as_bytes()).map_err(|e| e.to_string())?;
+    tmp.write_all(&encoded_bytes).map_err(|e| e.to_string())?;
     tmp.persist(&file_path).map_err(|e| e.to_string())?;
 
     Ok(FileInfo {
@@ -181,6 +235,13 @@ pub fn create_and_save_file(
 pub struct ReadFileResult {
     pub content: String,
     pub encoding: String,
+    pub eol: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct UnmappableCheckResult {
+    pub count: usize,
+    pub samples: Vec<String>,
 }
 
 fn detect_and_decode(bytes: &[u8]) -> (String, String) {
@@ -191,7 +252,7 @@ fn detect_and_decode(bytes: &[u8]) -> (String, String) {
     // 1. BOM チェック
     if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
         if let Ok(s) = std::str::from_utf8(&bytes[3..]) {
-            return (s.to_string(), "UTF-8".to_string());
+            return (s.to_string(), "UTF-8(BOM)".to_string());
         }
     } else if bytes.starts_with(&[0xFF, 0xFE]) {
         let u16s: Vec<u16> = bytes[2..]
@@ -239,9 +300,42 @@ fn detect_and_decode(bytes: &[u8]) -> (String, String) {
     (String::from_utf8_lossy(bytes).to_string(), "UTF-8".to_string())
 }
 
-fn encode_content(content: &str, encoding: Option<&str>) -> Vec<u8> {
-    let normalized = normalize_crlf(content);
+fn decode_with_encoding(bytes: &[u8], encoding: &str) -> String {
     match encoding {
+        "UTF-8(BOM)" | "UTF-8" => {
+            let slice = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+            String::from_utf8_lossy(slice).to_string()
+        }
+        "Shift_JIS" | "shift_jis" | "sjis" | "CP932" => {
+            let (cow, _, _) = encoding_rs::SHIFT_JIS.decode(bytes);
+            cow.into_owned()
+        }
+        "EUC-JP" | "euc-jp" => {
+            let (cow, _, _) = encoding_rs::EUC_JP.decode(bytes);
+            cow.into_owned()
+        }
+        "UTF-16LE" | "utf-16le" => {
+            let slice = bytes.strip_prefix(&[0xFF, 0xFE]).unwrap_or(bytes);
+            let (cow, _) = encoding_rs::UTF_16LE.decode_without_bom_handling(slice);
+            cow.into_owned()
+        }
+        "UTF-16BE" | "utf-16be" => {
+            let slice = bytes.strip_prefix(&[0xFE, 0xFF]).unwrap_or(bytes);
+            let (cow, _) = encoding_rs::UTF_16BE.decode_without_bom_handling(slice);
+            cow.into_owned()
+        }
+        _ => String::from_utf8_lossy(bytes).to_string(),
+    }
+}
+
+fn encode_content(content: &str, encoding: Option<&str>, eol: Option<&str>) -> Vec<u8> {
+    let normalized = normalize_eol(content, eol);
+    match encoding {
+        Some("UTF-8(BOM)") => {
+            let mut bytes = vec![0xEF, 0xBB, 0xBF];
+            bytes.extend_from_slice(normalized.as_bytes());
+            bytes
+        }
         Some("Shift_JIS") | Some("shift_jis") | Some("sjis") | Some("CP932") => {
             let (encoded, _, _) = encoding_rs::SHIFT_JIS.encode(&normalized);
             encoded.into_owned()
@@ -281,7 +375,10 @@ fn is_binary(bytes: &[u8]) -> bool {
 }
 
 #[tauri::command]
-pub fn read_text_file(file_path: PathBuf) -> Result<ReadFileResult, String> {
+pub fn read_text_file(
+    file_path: PathBuf,
+    default_eol: Option<String>,
+) -> Result<ReadFileResult, String> {
     let metadata = fs::metadata(&file_path).map_err(|e| e.to_string())?;
     if metadata.len() > MAX_FILE_SIZE_BYTES {
         return Err("fs.error.fileTooLarge".to_string());
@@ -293,7 +390,74 @@ pub fn read_text_file(file_path: PathBuf) -> Result<ReadFileResult, String> {
     }
 
     let (content, encoding) = detect_and_decode(&bytes);
-    Ok(ReadFileResult { content, encoding })
+    let eol = detect_eol(&content, default_eol.as_deref());
+    Ok(ReadFileResult {
+        content,
+        encoding,
+        eol,
+    })
+}
+
+#[tauri::command]
+pub fn read_text_file_with_encoding(
+    file_path: PathBuf,
+    encoding: String,
+    default_eol: Option<String>,
+) -> Result<ReadFileResult, String> {
+    let metadata = fs::metadata(&file_path).map_err(|e| e.to_string())?;
+    if metadata.len() > MAX_FILE_SIZE_BYTES {
+        return Err("fs.error.fileTooLarge".to_string());
+    }
+
+    let bytes = fs::read(&file_path).map_err(|e| e.to_string())?;
+    let sanitized = sanitize_encoding(&encoding);
+    if sanitized != "UTF-16LE" && sanitized != "UTF-16BE" && is_binary(&bytes) {
+        return Err("fs.error.binaryFileNotSupported".to_string());
+    }
+
+    let content = decode_with_encoding(&bytes, &sanitized);
+    let eol = detect_eol(&content, default_eol.as_deref());
+    Ok(ReadFileResult {
+        content,
+        encoding: sanitized,
+        eol,
+    })
+}
+
+#[tauri::command]
+pub fn check_unmappable_chars(content: String, encoding: String) -> UnmappableCheckResult {
+    let target = match encoding.as_str() {
+        "Shift_JIS" | "shift_jis" | "sjis" | "CP932" => Some(encoding_rs::SHIFT_JIS),
+        "EUC-JP" | "euc-jp" => Some(encoding_rs::EUC_JP),
+        _ => None,
+    };
+
+    let Some(enc) = target else {
+        return UnmappableCheckResult {
+            count: 0,
+            samples: Vec::new(),
+        };
+    };
+
+    let mut count = 0usize;
+    let mut samples = Vec::new();
+    let mut buf = [0u8; 4];
+
+    for ch in content.chars() {
+        let ch_str = ch.encode_utf8(&mut buf);
+        let (_, _, had_errors) = enc.encode(ch_str);
+        if had_errors {
+            count += 1;
+            if samples.len() < 5 {
+                let s = ch_str.to_string();
+                if !samples.contains(&s) {
+                    samples.push(s);
+                }
+            }
+        }
+    }
+
+    UnmappableCheckResult { count, samples }
 }
 
 #[tauri::command]
@@ -301,13 +465,14 @@ pub fn save_text_file(
     file_path: PathBuf,
     content: String,
     encoding: Option<String>,
+    eol: Option<String>,
 ) -> Result<(), String> {
     let parent = file_path
         .parent()
         .ok_or_else(|| "fs.error.invalidPath".to_string())?;
     fs::create_dir_all(parent).map_err(|e| e.to_string())?;
 
-    let encoded_bytes = encode_content(&content, encoding.as_deref());
+    let encoded_bytes = encode_content(&content, encoding.as_deref(), eol.as_deref());
     let mut tmp = NamedTempFile::new_in(parent).map_err(|e| e.to_string())?;
     tmp.write_all(&encoded_bytes).map_err(|e| e.to_string())?;
     tmp.persist(&file_path).map_err(|e| e.to_string())?;
@@ -549,41 +714,16 @@ fn wake_up_mouse_cursor() {
 #[cfg(not(target_os = "windows"))]
 fn wake_up_mouse_cursor() {}
 
-#[derive(Debug, Deserialize)]
-pub struct DialogFilterInput {
-    pub name: String,
-    pub extensions: Vec<String>,
-}
-
 #[tauri::command]
 pub async fn show_save_dialog(
     window: tauri::Window,
     default_path: Option<String>,
     filters: Vec<DialogFilterInput>,
-) -> Result<Option<String>, String> {
-    let (tx, rx) = tokio::sync::oneshot::channel();
-
-    let mut builder = tauri::api::dialog::FileDialogBuilder::new().set_parent(&window);
-
-    if let Some(ref path_str) = default_path {
-        let p = Path::new(path_str);
-        if let Some(parent) = p.parent() {
-            if parent.exists() {
-                builder = builder.set_directory(parent);
-            }
-        }
-        if let Some(file_name) = p.file_name() {
-            if let Some(file_name_str) = file_name.to_str() {
-                builder = builder.set_file_name(file_name_str);
-            }
-        }
-    }
-
-    for filter in &filters {
-        let ext_refs: Vec<&str> = filter.extensions.iter().map(|s| s.as_str()).collect();
-        builder = builder.add_filter(&filter.name, &ext_refs);
-    }
-
+    default_encoding: Option<String>,
+    default_eol: Option<String>,
+    encoding_label: Option<String>,
+    eol_label: Option<String>,
+) -> Result<Option<SaveDialogResult>, String> {
     // Windows の「文字の入力中にポインターを非表示にする」状態を強制解除するため、
     // ダイアログ起動直前および OS のコモンダイアログウィンドウが生成・前面化されるタイミング（100ms後）に
     // カーソル位置を再セットして確実に可視化を促す
@@ -593,11 +733,16 @@ pub async fn show_save_dialog(
         wake_up_mouse_cursor();
     });
 
-    builder.save_file(move |file_path| {
-        let _ = tx.send(file_path.map(|p| p.to_string_lossy().to_string()));
-    });
-
-    rx.await.map_err(|e| e.to_string())
+    show_save_dialog_with_options(
+        window,
+        default_path,
+        filters,
+        sanitize_encoding(default_encoding.as_deref().unwrap_or("UTF-8")),
+        sanitize_eol(default_eol.as_deref().unwrap_or("CRLF")),
+        encoding_label.unwrap_or_else(|| "文字コード:".to_string()),
+        eol_label.unwrap_or_else(|| "改行コード:".to_string()),
+    )
+    .await
 }
 
 #[cfg(test)]
@@ -641,14 +786,86 @@ mod tests {
         let file_path = temp_dir.path().join("test.nctx");
 
         // 1. 初回保存
-        save_text_file(file_path.clone(), "Hello\nWorld".to_string(), None).unwrap();
+        save_text_file(file_path.clone(), "Hello\nWorld".to_string(), None, None).unwrap();
         let content1 = fs::read_to_string(&file_path).unwrap();
         assert_eq!(content1, "Hello\r\nWorld");
 
         // 2. 上書き保存
-        save_text_file(file_path.clone(), "Updated\r\nContent".to_string(), None).unwrap();
+        save_text_file(file_path.clone(), "Updated\r\nContent".to_string(), None, None).unwrap();
         let content2 = fs::read_to_string(&file_path).unwrap();
         assert_eq!(content2, "Updated\r\nContent");
+    }
+
+    #[test]
+    fn test_encoding_roundtrip_all_variants() {
+        let temp_dir = TempDir::new().unwrap();
+        let sample = "こんにちは\nNoCapEdit\u{000B}\nテスト";
+
+        for (enc, eol) in [
+            ("UTF-8", "CRLF"),
+            ("UTF-8(BOM)", "LF"),
+            ("Shift_JIS", "CRLF"),
+            ("EUC-JP", "LF"),
+            ("UTF-16LE", "CR"),
+            ("UTF-16BE", "CRLF"),
+        ] {
+            let file_path = temp_dir
+                .path()
+                .join(format!("test_{}_{}.txt", enc.replace('(', "_").replace(')', ""), eol));
+            save_text_file(
+                file_path.clone(),
+                sample.to_string(),
+                Some(enc.to_string()),
+                Some(eol.to_string()),
+            )
+            .unwrap();
+
+            if enc == "EUC-JP" {
+                let read_res =
+                    read_text_file_with_encoding(file_path, enc.to_string(), None).unwrap();
+                assert_eq!(read_res.encoding, enc);
+                assert_eq!(read_res.eol, eol);
+                assert_eq!(read_res.content, "こんにちは\nNoCapEdit\u{000B}\nテスト");
+            } else {
+                let read_res = read_text_file(file_path, None).unwrap();
+                assert_eq!(read_res.encoding, enc);
+                assert_eq!(read_res.eol, eol);
+
+                let expected_content = match eol {
+                    "LF" => "こんにちは\nNoCapEdit\u{000B}\nテスト",
+                    "CR" => "こんにちは\rNoCapEdit\u{000B}\rテスト",
+                    _ => "こんにちは\r\nNoCapEdit\u{000B}\r\nテスト",
+                };
+                assert_eq!(read_res.content, expected_content);
+            }
+        }
+    }
+
+    #[test]
+    fn test_detect_eol_majority_and_empty() {
+        assert_eq!(detect_eol("a\r\nb\r\nc\nd", None), "CRLF");
+        assert_eq!(detect_eol("a\nb\nc\r\nd", None), "LF");
+        assert_eq!(detect_eol("a\rb\rc\nd", None), "CR");
+        assert_eq!(detect_eol("no newline here", Some("LF")), "LF");
+        assert_eq!(detect_eol("no newline here", None), "CRLF");
+    }
+
+    #[test]
+    fn test_check_unmappable_chars() {
+        // UTF系は常に0件
+        let utf_res = check_unmappable_chars("絵文字🍣テスト".to_string(), "UTF-8".to_string());
+        assert_eq!(utf_res.count, 0);
+        assert!(utf_res.samples.is_empty());
+
+        // Shift_JIS で表現不能な絵文字を検出
+        let sjis_res =
+            check_unmappable_chars("Hello 🍣🎉🍣 World".to_string(), "Shift_JIS".to_string());
+        assert_eq!(sjis_res.count, 3);
+        assert_eq!(sjis_res.samples, vec!["🍣".to_string(), "🎉".to_string()]);
+
+        // EUC-JP でも表現不能文字を検出
+        let euc_res = check_unmappable_chars("テスト①🍣".to_string(), "EUC-JP".to_string());
+        assert!(euc_res.count >= 1);
     }
 
     #[test]

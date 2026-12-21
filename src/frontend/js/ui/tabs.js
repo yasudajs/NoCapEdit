@@ -84,8 +84,7 @@ export function updateTabStatus(tab, state = null, statusType = 'normal') {
         if (appState.saveMode === 'manual') {
             prefix = t('tabs.status.manualSavePrefix');
         }
-        const encodingStr = tab.encoding ? ` (${tab.encoding})` : ' (UTF-8)';
-        updateStatus(`${prefix}${tab.fileName}${encodingStr} - ${targetState}`, statusType, true);
+        updateStatus(`${prefix}${tab.fileName} - ${targetState}`, statusType, true);
     }
 }
 
@@ -117,7 +116,8 @@ export async function createNewTab() {
             fileName: fileName,
             filePath: filePath,
             content: '',
-            encoding: 'UTF-8',
+            encoding: appState.defaultEncoding || 'UTF-8',
+            eol: appState.defaultEol || 'CRLF',
             editorState: createTabState('', { wordWrap: appState.wordWrap, lineNumbers: appState.lineNumbers, indentGuides: appState.indentGuides, invisibleCharacters: appState.invisibleCharacters, tabBehavior: appState.tabBehavior, autoCloseBrackets: appState.autoCloseBrackets }),
             wordWrap: appState.wordWrap,
             lineNumbers: appState.lineNumbers,
