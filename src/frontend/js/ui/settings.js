@@ -66,6 +66,12 @@ export function openSettingsDialog(isMissingFolder = false) {
     if (elements.saveModeSelectModal) {
         elements.saveModeSelectModal.value = appState.saveMode || 'auto';
     }
+    if (elements.defaultEncodingSelectModal) {
+        elements.defaultEncodingSelectModal.value = appState.defaultEncoding || 'UTF-8';
+    }
+    if (elements.defaultEolSelectModal) {
+        elements.defaultEolSelectModal.value = appState.defaultEol || 'CRLF';
+    }
     if (elements.charCountModeSelectModal) {
         elements.charCountModeSelectModal.value = appState.charCountMode || 'with_newline';
     }
@@ -150,6 +156,8 @@ export function setupSettingsNavigation() {
                 elements.autoIndentSelectModal,
                 elements.autoCloseBracketsSelectModal,
                 elements.saveModeSelectModal,
+                elements.defaultEncodingSelectModal,
+                elements.defaultEolSelectModal,
                 elements.charCountModeSelectModal,
                 elements.wordWrapSelectModal,
                 elements.lineNumbersSelectModal,
@@ -191,6 +199,8 @@ export async function saveSettings() {
     const autoIndent = elements.autoIndentSelectModal ? (elements.autoIndentSelectModal.value === 'true') : appState.autoIndent;
     const autoCloseBrackets = elements.autoCloseBracketsSelectModal ? (elements.autoCloseBracketsSelectModal.value === 'true') : appState.autoCloseBrackets;
     const saveMode = elements.saveModeSelectModal ? elements.saveModeSelectModal.value : appState.saveMode;
+    const defaultEncoding = elements.defaultEncodingSelectModal ? elements.defaultEncodingSelectModal.value : (appState.defaultEncoding || 'UTF-8');
+    const defaultEol = elements.defaultEolSelectModal ? elements.defaultEolSelectModal.value : (appState.defaultEol || 'CRLF');
     const charCountMode = elements.charCountModeSelectModal ? elements.charCountModeSelectModal.value : appState.charCountMode;
     const wordWrap = elements.wordWrapSelectModal ? (elements.wordWrapSelectModal.value === 'true') : appState.wordWrap;
     const lineNumbers = elements.lineNumbersSelectModal ? (elements.lineNumbersSelectModal.value === 'true') : appState.lineNumbers;
@@ -221,6 +231,8 @@ export async function saveSettings() {
         appState.lineHeight = lineHeight;
         appState.tabBehavior = tabBehavior;
         appState.saveMode = saveMode;
+        appState.defaultEncoding = defaultEncoding;
+        appState.defaultEol = defaultEol;
         appState.charCountMode = charCountMode;
         appState.wordWrap = wordWrap;
         appState.lineNumbers = lineNumbers;

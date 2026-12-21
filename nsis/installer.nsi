@@ -23,10 +23,10 @@ ${StrLoc}
   !define PRODUCTNAME "NoCapEdit"
 !endif
 !ifndef VERSION
-  !define VERSION "2.18.1"
+  !define VERSION "2.19.0"
 !endif
 !ifndef VERSIONWITHBUILD
-  !define VERSIONWITHBUILD "2.18.1.0"
+  !define VERSIONWITHBUILD "2.19.0.0"
 !endif
 !ifndef INSTALLMODE
   !define INSTALLMODE "currentUser"

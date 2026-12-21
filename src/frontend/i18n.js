@@ -61,6 +61,32 @@ const DICT = {
                 font: {
                     load: "フォント読み込み失敗"
                 }
+            },
+            tooltip: {
+                changeEol: "改行コードを変更",
+                changeEncoding: "文字コードを変更"
+            },
+            menu: {
+                eolTitle: "改行コード",
+                convertTitle: "文字コードを変更して保存（変換）",
+                reopenTitle: "指定の文字コードで開き直す（再読み込み）"
+            },
+            reopen: {
+                confirmTitle: "文字コードを指定して再読み込み",
+                confirmMessage: "未保存の変更があります。破棄して「{encoding}」で開き直しますか？",
+                confirmOk: "破棄して開き直す",
+                confirmCancel: "キャンセル",
+                done: "{fileName} を {encoding} で開き直しました"
+            }
+        },
+        encoding: {
+            unmappable: {
+                title: "文字コード変換の確認",
+                message: "「{encoding}」で表現できない文字が {count} 文字含まれています（例: {samples}）。\nこのまま保存すると代替文字へ置換され、文字化けする可能性があります。",
+                okConvert: "このまま置換して変更",
+                okSave: "このまま置換して保存する",
+                cancel: "キャンセル",
+                abortedStatus: "「{encoding}」で表現できない文字があるため保存を保留しました"
             }
         },
         tabs: {
@@ -138,6 +164,10 @@ const DICT = {
             },
             dialog: {
                 saveError: "保存に失敗しました。\n対象: {fileName}\n理由: {error}"
+            },
+            saveDialog: {
+                eolLabel: "改行コード:",
+                encodingLabel: "文字コード:"
             }
         },
         help: {
@@ -248,6 +278,8 @@ const DICT = {
                 indentGuides: "インデントガイドの表示を変更",
                 invisibleChars: "不可視文字の表示を変更",
                 fileOrganization: "ファイル整理を変更",
+                defaultEncoding: "新規作成時のデフォルト文字コードを変更",
+                defaultEol: "新規作成時のデフォルト改行コードを変更",
                 theme: "テーマを変更"
             },
             dialog: {
@@ -299,6 +331,12 @@ const DICT = {
                         label: "保存モード:",
                         auto: "自動保存（推奨）",
                         manual: "手動保存(Ctrl+Sで保存)"
+                    },
+                    defaultEncoding: {
+                        label: "デフォルト文字コード:"
+                    },
+                    defaultEol: {
+                        label: "デフォルト改行コード:"
                     },
                     charCount: {
                         label: "文字数カウント:",

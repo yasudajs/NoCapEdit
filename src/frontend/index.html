@@ -84,7 +84,12 @@
             <span class="status-text" id="statusText" data-i18n="status.initializing">準備中...</span>
             <div class="status-meta">
                 <span class="status-metrics" id="statusMetrics">Ln 1, Col 1 | 0 chars</span>
+                <span class="status-meta-sep hidden" id="statusEolSep">|</span>
+                <button type="button" class="status-action-btn hidden" id="statusEolBtn" data-i18n-title="status.tooltip.changeEol" title="改行コードを変更">CRLF</button>
+                <span class="status-meta-sep hidden" id="statusEncodingSep">|</span>
+                <button type="button" class="status-action-btn hidden" id="statusEncodingBtn" data-i18n-title="status.tooltip.changeEncoding" title="文字コードを変更">UTF-8</button>
             </div>
+            <div id="statusPopupMenu" class="status-popup-menu hidden" role="menu"></div>
         </div>
     </div>
 
@@ -188,6 +193,23 @@
                 <select id="saveModeSelectModal" class="settings-select" title="保存モードを変更" data-i18n-title="ui.tooltip.saveMode">
                     <option value="auto" data-i18n="ui.dialog.settings.saveMode.auto">自動保存（推奨）</option>
                     <option value="manual" data-i18n="ui.dialog.settings.saveMode.manual">手動保存(Ctrl+Sで保存)</option>
+                </select>
+
+                <label for="defaultEncodingSelectModal" data-i18n="ui.dialog.settings.defaultEncoding.label">デフォルト文字コード:</label>
+                <select id="defaultEncodingSelectModal" class="settings-select" title="新規作成時のデフォルト文字コードを変更" data-i18n-title="ui.tooltip.defaultEncoding">
+                    <option value="UTF-8">UTF-8</option>
+                    <option value="UTF-8(BOM)">UTF-8(BOM)</option>
+                    <option value="Shift_JIS">Shift_JIS</option>
+                    <option value="EUC-JP">EUC-JP</option>
+                    <option value="UTF-16LE">UTF-16LE</option>
+                    <option value="UTF-16BE">UTF-16BE</option>
+                </select>
+
+                <label for="defaultEolSelectModal" data-i18n="ui.dialog.settings.defaultEol.label">デフォルト改行コード:</label>
+                <select id="defaultEolSelectModal" class="settings-select" title="新規作成時のデフォルト改行コードを変更" data-i18n-title="ui.tooltip.defaultEol">
+                    <option value="CRLF">CRLF</option>
+                    <option value="LF">LF</option>
+                    <option value="CR">CR</option>
                 </select>
 
                 <label for="charCountModeSelectModal" data-i18n="ui.dialog.settings.charCount.label">文字数カウント:</label>

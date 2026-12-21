@@ -32,6 +32,10 @@ export function updateEditorMetrics() {
 
     if (!appState.currentTab || !appState.tabs || appState.tabs.length === 0) {
         elements.statusMetrics.textContent = '';
+        if (elements.statusEolSep) elements.statusEolSep.classList.add('hidden');
+        if (elements.statusEolBtn) elements.statusEolBtn.classList.add('hidden');
+        if (elements.statusEncodingSep) elements.statusEncodingSep.classList.add('hidden');
+        if (elements.statusEncodingBtn) elements.statusEncodingBtn.classList.add('hidden');
         return;
     }
 
@@ -55,6 +59,21 @@ export function updateEditorMetrics() {
     const fontStr = t('editor.metrics.font', { size: fs });
     const lhStr = t('editor.metrics.lh', { lh: lh.toFixed(1) });
     elements.statusMetrics.textContent = `${positionStr} | ${charDisplay} | ${fontStr} | ${lhStr}`;
+
+    const currentTab = appState.tabs.find(t => t.id === appState.currentTab);
+    const eolLabel = (currentTab && currentTab.eol) ? currentTab.eol : (appState.defaultEol || 'CRLF');
+    const encodingLabel = (currentTab && currentTab.encoding) ? currentTab.encoding : (appState.defaultEncoding || 'UTF-8');
+
+    if (elements.statusEolSep) elements.statusEolSep.classList.remove('hidden');
+    if (elements.statusEolBtn) {
+        elements.statusEolBtn.textContent = eolLabel;
+        elements.statusEolBtn.classList.remove('hidden');
+    }
+    if (elements.statusEncodingSep) elements.statusEncodingSep.classList.remove('hidden');
+    if (elements.statusEncodingBtn) {
+        elements.statusEncodingBtn.textContent = encodingLabel;
+        elements.statusEncodingBtn.classList.remove('hidden');
+    }
 }
 
 export function onEditorInput() {
@@ -72,6 +91,7 @@ export function onEditorInput() {
         tab.content = getContent();
     }
     tab.isDirty = true;
+    tab.autoSaveBlockedSignature = null;
 
     if (!wasDirty) {
         renderTabs();

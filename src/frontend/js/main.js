@@ -11,6 +11,7 @@ import { applyThemeUI, loadSystemFonts, applyFontFamily, setShouldOpenFontPicker
 import { setupKeyboardShortcuts } from './ui/shortcuts.js';
 import { initFindReplace } from './ui/findReplace.js';
 import { initGotoLine } from './ui/gotoLine.js';
+import { initStatusEncodingMenu } from './ui/statusEncodingMenu.js';
 import { checkNewVersion } from './core/updater.js';
 
 function registerCloseHandler() {
@@ -85,6 +86,8 @@ async function init() {
         appState.autoIndent = settings.auto_indent !== undefined ? settings.auto_indent : true;
         appState.autoCloseBrackets = settings.auto_close_brackets !== undefined ? settings.auto_close_brackets : true;
         appState.fileOrganization = settings.file_organization !== undefined ? settings.file_organization : false;
+        appState.defaultEncoding = settings.default_encoding || 'UTF-8';
+        appState.defaultEol = settings.default_eol || 'CRLF';
 
         if (elements.fontSizeSelectModal) {
             elements.fontSizeSelectModal.value = String(appState.fontSize);
@@ -103,6 +106,12 @@ async function init() {
         }
         if (elements.saveModeSelectModal) {
             elements.saveModeSelectModal.value = appState.saveMode;
+        }
+        if (elements.defaultEncodingSelectModal) {
+            elements.defaultEncodingSelectModal.value = appState.defaultEncoding;
+        }
+        if (elements.defaultEolSelectModal) {
+            elements.defaultEolSelectModal.value = appState.defaultEol;
         }
         if (elements.charCountModeSelectModal) {
             elements.charCountModeSelectModal.value = appState.charCountMode;
@@ -310,6 +319,16 @@ function setupUIEventListeners() {
             await saveSettings();
         });
     }
+    if (elements.defaultEncodingSelectModal) {
+        elements.defaultEncodingSelectModal.addEventListener('change', async () => {
+            await saveSettings();
+        });
+    }
+    if (elements.defaultEolSelectModal) {
+        elements.defaultEolSelectModal.addEventListener('change', async () => {
+            await saveSettings();
+        });
+    }
     if (elements.wordWrapSelectModal) {
         elements.wordWrapSelectModal.addEventListener('change', async (e) => {
             await saveSettings();
@@ -390,6 +409,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         initFindReplace();
         initGotoLine();
         initRuler();
+        initStatusEncodingMenu();
         if (typeof applyI18nToDOM === 'function') {
             applyI18nToDOM();
         }

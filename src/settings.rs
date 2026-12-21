@@ -10,6 +10,8 @@ const DEFAULT_LINE_HEIGHT: f32 = 1.5;
 const DEFAULT_TAB_BEHAVIOR: &str = "tab4";
 const DEFAULT_SAVE_MODE: &str = "auto";
 const DEFAULT_FILE_ORGANIZATION: bool = true;
+const DEFAULT_ENCODING: &str = "UTF-8";
+const DEFAULT_EOL: &str = "CRLF";
 
 // パス・ファイル関連設定
 pub const APP_DIR_NAME: &str = "NoCapEdit";
@@ -48,6 +50,10 @@ pub struct AppSettings {
     pub auto_close_brackets: bool,
     #[serde(default = "default_file_organization_legacy")]
     pub file_organization: bool,
+    #[serde(default = "default_encoding")]
+    pub default_encoding: String,
+    #[serde(default = "default_eol")]
+    pub default_eol: String,
 }
 
 fn default_theme() -> String {
@@ -110,6 +116,30 @@ fn default_file_organization_legacy() -> bool {
     false
 }
 
+fn default_encoding() -> String {
+    DEFAULT_ENCODING.to_string()
+}
+
+fn default_eol() -> String {
+    DEFAULT_EOL.to_string()
+}
+
+pub fn sanitize_encoding(enc: &str) -> String {
+    match enc {
+        "UTF-8" | "UTF-8(BOM)" | "Shift_JIS" | "EUC-JP" | "UTF-16LE" | "UTF-16BE" => {
+            enc.to_string()
+        }
+        _ => DEFAULT_ENCODING.to_string(),
+    }
+}
+
+pub fn sanitize_eol(eol: &str) -> String {
+    match eol {
+        "CRLF" | "LF" | "CR" => eol.to_string(),
+        _ => DEFAULT_EOL.to_string(),
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub struct SettingsResponse {
     pub home_folder: String,
@@ -128,6 +158,8 @@ pub struct SettingsResponse {
     pub auto_indent: bool,
     pub auto_close_brackets: bool,
     pub file_organization: bool,
+    pub default_encoding: String,
+    pub default_eol: String,
     pub is_first_launch: bool,
     pub home_folder_exists: bool,
     pub app_version: String,
@@ -160,6 +192,8 @@ impl AppSettings {
             "space2" => "space2".to_string(),
             _ => DEFAULT_TAB_BEHAVIOR.to_string(),
         };
+        settings.default_encoding = sanitize_encoding(&settings.default_encoding);
+        settings.default_eol = sanitize_eol(&settings.default_eol);
 
         settings
     }
@@ -205,6 +239,8 @@ impl Default for AppSettings {
             auto_indent: default_auto_indent(),
             auto_close_brackets: default_auto_close_brackets(),
             file_organization: DEFAULT_FILE_ORGANIZATION,
+            default_encoding: default_encoding(),
+            default_eol: default_eol(),
         }
     }
 }
@@ -385,5 +421,30 @@ mod tests {
         let json_false = r#"{"home_folder":"C:\\temp","file_organization":false}"#;
         let parsed_false: AppSettings = serde_json::from_str(json_false).unwrap();
         assert_eq!(parsed_false.file_organization, false);
+    }
+
+    #[test]
+    fn test_default_encoding_and_eol_deserialize_and_sanitize() {
+        let s = AppSettings::default();
+        assert_eq!(s.default_encoding, "UTF-8");
+        assert_eq!(s.default_eol, "CRLF");
+
+        // 既存 config.json（キー欠落）は UTF-8 / CRLF にフォールバック
+        let json_missing = r#"{"home_folder":"C:\\temp"}"#;
+        let parsed: AppSettings = serde_json::from_str(json_missing).unwrap();
+        assert_eq!(parsed.default_encoding, "UTF-8");
+        assert_eq!(parsed.default_eol, "CRLF");
+
+        // 明示指定時はそのままパース
+        let json_custom = r#"{"home_folder":"C:\\temp","default_encoding":"Shift_JIS","default_eol":"LF"}"#;
+        let parsed_custom: AppSettings = serde_json::from_str(json_custom).unwrap();
+        assert_eq!(parsed_custom.default_encoding, "Shift_JIS");
+        assert_eq!(parsed_custom.default_eol, "LF");
+
+        // サニタイズ
+        assert_eq!(sanitize_encoding("UTF-8(BOM)"), "UTF-8(BOM)");
+        assert_eq!(sanitize_encoding("UNKNOWN"), "UTF-8");
+        assert_eq!(sanitize_eol("CR"), "CR");
+        assert_eq!(sanitize_eol("UNKNOWN"), "CRLF");
     }
 }

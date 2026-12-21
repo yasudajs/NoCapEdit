@@ -2,12 +2,178 @@ import { t } from '../../i18n.js';
 import { appState, FILE_EXT_NCTX, AUTOSAVE_DELAY_MS } from '../state.js';
 import { invoke, openDialog, saveDialog, appWindow, ensureTauriApi } from './tauri.js';
 import { updateStatus, updateTabStatus, renderTabs, switchTab, createNewTab } from '../ui/tabs.js';
-import { syncCurrentEditorToState } from '../ui/editor.js';
-import { createTabState, getLanguageSupport, updateLanguageForFileName, getEditorView } from '../ui/codemirror.js';
+import { syncCurrentEditorToState, updateEditorMetrics } from '../ui/editor.js';
+import { createTabState, getLanguageSupport, updateLanguageForFileName, getEditorView, setEditorState } from '../ui/codemirror.js';
 import { getFileNameFromPath, isAutoCreatedFileName, generateTimestamp, generateTabId } from '../utils/helpers.js';
 import { showSaveErrorDialog, showAlertDialog, showConfirmDialog } from '../ui/dialogs.js';
 
 let isSaveAsRunning = false;
+
+const UTF_ENCODINGS = new Set(['UTF-8', 'UTF-8(BOM)', 'UTF-16LE', 'UTF-16BE']);
+
+async function confirmUnmappableForEncoding(tab, targetEncoding, content, actionMode = 'save', options = {}) {
+    const enc = targetEncoding || 'UTF-8';
+    if (UTF_ENCODINGS.has(enc)) {
+        return true;
+    }
+
+    const sig = `${enc}::${content}`;
+    if (tab && tab.unmappableConfirmedSignature === sig) {
+        return true;
+    }
+    if (options.isAutoSave && tab && tab.autoSaveBlockedSignature === sig) {
+        return false;
+    }
+
+    if (!ensureTauriApi()) {
+        return true;
+    }
+
+    const checkRes = await invoke('check_unmappable_chars', { content, encoding: enc });
+    if (!checkRes || !checkRes.count) {
+        return true;
+    }
+
+    const samples = Array.isArray(checkRes.samples) ? checkRes.samples.join(' ') : '';
+    const okText = actionMode === 'convert'
+        ? t('encoding.unmappable.okConvert')
+        : t('encoding.unmappable.okSave');
+
+    const confirmed = await showConfirmDialog(
+        t('encoding.unmappable.message', {
+            encoding: enc,
+            count: checkRes.count,
+            samples,
+        }),
+        {
+            title: t('encoding.unmappable.title'),
+            okText,
+            cancelText: t('encoding.unmappable.cancel'),
+        }
+    );
+
+    if (confirmed) {
+        if (tab) {
+            tab.unmappableConfirmedSignature = sig;
+            tab.autoSaveBlockedSignature = null;
+        }
+        return true;
+    }
+
+    if (options.isAutoSave && tab) {
+        tab.autoSaveBlockedSignature = sig;
+    }
+    return false;
+}
+
+function scheduleAutoSaveIfNeeded(tab) {
+    if (appState.saveMode === 'manual' || !tab || !tab.isDirty) {
+        return;
+    }
+    clearTimeout(appState.autosaveTimer);
+    appState.autosaveTimer = setTimeout(() => {
+        autoSave();
+    }, AUTOSAVE_DELAY_MS);
+}
+
+export async function changeTabEol(tab, newEol) {
+    if (!tab || !newEol) return;
+    if (tab.eol === newEol) return;
+
+    syncCurrentEditorToState();
+    tab.eol = newEol;
+    tab.isDirty = true;
+    renderTabs();
+    updateEditorMetrics();
+    updateTabStatus(tab);
+    scheduleAutoSaveIfNeeded(tab);
+}
+
+export async function changeTabEncoding(tab, newEncoding) {
+    if (!tab || !newEncoding) return;
+    if (tab.encoding === newEncoding) return;
+
+    syncCurrentEditorToState();
+    const ok = await confirmUnmappableForEncoding(tab, newEncoding, tab.content || '', 'convert');
+    if (!ok) {
+        return;
+    }
+
+    tab.encoding = newEncoding;
+    tab.isDirty = true;
+    tab.autoSaveBlockedSignature = null;
+    renderTabs();
+    updateEditorMetrics();
+    updateTabStatus(tab);
+    scheduleAutoSaveIfNeeded(tab);
+}
+
+export async function reopenTabWithEncoding(tab, newEncoding) {
+    if (!tab || !tab.filePath || !newEncoding) return;
+
+    syncCurrentEditorToState();
+
+    if (tab.isDirty) {
+        const confirmed = await showConfirmDialog(
+            t('status.reopen.confirmMessage', { encoding: newEncoding }),
+            {
+                title: t('status.reopen.confirmTitle'),
+                okText: t('status.reopen.confirmOk'),
+                cancelText: t('status.reopen.confirmCancel'),
+            }
+        );
+        if (!confirmed) {
+            return;
+        }
+    }
+
+    try {
+        if (!ensureTauriApi()) return;
+        const res = await invoke('read_text_file_with_encoding', {
+            filePath: tab.filePath,
+            encoding: newEncoding,
+            defaultEol: appState.defaultEol || 'CRLF',
+        });
+
+        const content = (res && res.content !== undefined) ? res.content : '';
+        const encoding = (res && res.encoding) ? res.encoding : newEncoding;
+        const eol = (res && res.eol) ? res.eol : (appState.defaultEol || 'CRLF');
+        const languageSupport = await getLanguageSupport(tab.fileName);
+
+        const editorState = createTabState(content, {
+            wordWrap: tab.wordWrap !== undefined ? tab.wordWrap : appState.wordWrap,
+            lineNumbers: tab.lineNumbers !== undefined ? tab.lineNumbers : appState.lineNumbers,
+            indentGuides: tab.indentGuides !== undefined ? tab.indentGuides : appState.indentGuides,
+            invisibleCharacters: tab.invisibleCharacters !== undefined ? tab.invisibleCharacters : appState.invisibleCharacters,
+            tabBehavior: appState.tabBehavior,
+            autoCloseBrackets: appState.autoCloseBrackets,
+            languageSupport,
+        });
+
+        tab.content = content;
+        tab.encoding = encoding;
+        tab.eol = eol;
+        tab.editorState = editorState;
+        tab.isDirty = false;
+        tab.unmappableConfirmedSignature = null;
+        tab.autoSaveBlockedSignature = null;
+
+        if (tab.id === appState.currentTab) {
+            setEditorState(editorState);
+        }
+
+        renderTabs();
+        updateEditorMetrics();
+        updateStatus(t('status.reopen.done', { fileName: tab.fileName, encoding }), 'saved');
+    } catch (error) {
+        console.error('Failed to reopen file with encoding:', error);
+        const errorKey = typeof error === 'string' ? error : (error && error.message ? error.message : '');
+        const translatedMsg = errorKey ? t(errorKey) : '';
+        const displayMsg = (translatedMsg && translatedMsg !== errorKey) ? translatedMsg : t('fs.status.loadFailed');
+        updateStatus(displayMsg, 'error');
+        await showAlertDialog(displayMsg);
+    }
+}
 
 export async function saveTabAs(tab) {
     if (!tab) return false;
@@ -34,21 +200,40 @@ export async function saveTabAs(tab) {
         { name: t('fs.filter.all'), extensions: ['*'] }
     ];
 
-    let targetPath = null;
+    const currentEncoding = tab.encoding || appState.defaultEncoding || 'UTF-8';
+    const currentEol = tab.eol || appState.defaultEol || 'CRLF';
+
+    let dialogResult = null;
     try {
-        // 親ウィンドウを紐付けたRustカスタムコマンドを呼び出し（カーソル背面潜り込み防止）
-        targetPath = await invoke('show_save_dialog', {
+        // 親ウィンドウを紐付けたRustカスタムコマンドを呼び出し（カーソル背面潜り込み防止＋ドロップダウン拡張）
+        dialogResult = await invoke('show_save_dialog', {
             defaultPath,
-            filters
+            filters,
+            defaultEncoding: currentEncoding,
+            defaultEol: currentEol,
+            encodingLabel: t('fs.saveDialog.encodingLabel'),
+            eolLabel: t('fs.saveDialog.eolLabel'),
         });
     } catch (e) {
         console.warn('show_save_dialog invoke failed, fallback to saveDialog:', e);
         if (saveDialog) {
-            targetPath = await saveDialog({
+            dialogResult = await saveDialog({
                 defaultPath,
                 filters
             });
         }
+    }
+
+    let targetPath = null;
+    let selectedEncoding = currentEncoding;
+    let selectedEol = currentEol;
+
+    if (typeof dialogResult === 'string') {
+        targetPath = dialogResult;
+    } else if (dialogResult && typeof dialogResult === 'object' && dialogResult.file_path) {
+        targetPath = dialogResult.file_path;
+        selectedEncoding = dialogResult.encoding || currentEncoding;
+        selectedEol = dialogResult.eol || currentEol;
     }
 
     if (!targetPath || typeof targetPath !== 'string') {
@@ -65,6 +250,11 @@ export async function saveTabAs(tab) {
         return false;
     }
 
+    const canSave = await confirmUnmappableForEncoding(tab, selectedEncoding, tab.content || '', 'save');
+    if (!canSave) {
+        return false;
+    }
+
     if (tab.isSaving && tab.savePromise) {
         await tab.savePromise;
     }
@@ -75,15 +265,20 @@ export async function saveTabAs(tab) {
             await invoke('save_text_file', {
                 filePath: targetPath,
                 content: tab.content,
-                encoding: tab.encoding || 'UTF-8',
+                encoding: selectedEncoding,
+                eol: selectedEol,
             });
 
             tab.filePath = targetPath;
             tab.fileName = getFileNameFromPath(targetPath);
+            tab.encoding = selectedEncoding;
+            tab.eol = selectedEol;
             tab.isDirty = false;
+            tab.autoSaveBlockedSignature = null;
             renderTabs();
             if (tab.id === appState.currentTab) {
                 await updateLanguageForFileName(getEditorView(), tab.fileName);
+                updateEditorMetrics();
             }
             updateStatus(t('fs.status.savedAs', { fileName: tab.fileName }), 'saved', true);
         } finally {
@@ -96,7 +291,7 @@ export async function saveTabAs(tab) {
     return true;
 }
 
-export async function saveTabIfDirty(tab) {
+export async function saveTabIfDirty(tab, options = {}) {
     if (!tab || !tab.isDirty) {
         return false;
     }
@@ -119,6 +314,14 @@ export async function saveTabIfDirty(tab) {
         return false;
     }
 
+    const targetEncoding = tab.encoding || appState.defaultEncoding || 'UTF-8';
+    const targetEol = tab.eol || appState.defaultEol || 'CRLF';
+
+    const canSave = await confirmUnmappableForEncoding(tab, targetEncoding, tab.content || '', 'save', options);
+    if (!canSave) {
+        return { abortedByUnmappable: true, encoding: targetEncoding };
+    }
+
     tab.isSaving = true;
     tab.savePromise = (async () => {
         try {
@@ -131,20 +334,25 @@ export async function saveTabIfDirty(tab) {
                     timestamp: saveTimestamp,
                     content: tab.content,
                     fileOrganization: appState.fileOrganization,
+                    encoding: targetEncoding,
+                    eol: targetEol,
                 });
                 tab.filePath = file.file_path;
                 tab.fileName = file.file_name;
-                tab.encoding = 'UTF-8';
+                tab.encoding = targetEncoding;
+                tab.eol = targetEol;
                 tab.createdTimestamp = saveTimestamp;
             } else {
                 // 2回目以降：既存ファイルに上書き保存
                 await invoke('save_text_file', {
                     filePath: tab.filePath,
                     content: tab.content,
-                    encoding: tab.encoding || 'UTF-8',
+                    encoding: targetEncoding,
+                    eol: targetEol,
                 });
             }
             tab.isDirty = false;
+            tab.autoSaveBlockedSignature = null;
             renderTabs();
         } finally {
             tab.isSaving = false;
@@ -194,7 +402,11 @@ export async function persistTabWithRecovery(tab, contextLabel) {
     while (true) {
         try {
             updateStatus(t('fs.status.saving'), 'saving');
-            await saveTabIfDirty(tab);
+            const saved = await saveTabIfDirty(tab);
+            if (saved && saved.abortedByUnmappable) {
+                updateStatus(t('encoding.unmappable.abortedStatus', { encoding: saved.encoding }), 'error', true);
+                return false;
+            }
             updateStatus(t('fs.status.saved'), 'saved');
             return true;
         } catch (error) {
@@ -250,9 +462,11 @@ export async function autoSave() {
     try {
         updateTabStatus(tab, t('fs.status.saving'), 'saving');
 
-        const saved = await saveTabIfDirty(tab);
+        const saved = await saveTabIfDirty(tab, { isAutoSave: true });
 
-        if (saved) {
+        if (saved && saved.abortedByUnmappable) {
+            updateStatus(t('encoding.unmappable.abortedStatus', { encoding: saved.encoding }), 'error', true);
+        } else if (saved === true) {
             if (isFirstSave) {
                 updateStatus(t('fs.status.created', { prefix: '', fileName: tab.fileName }), 'saved');
             } else {
@@ -291,7 +505,9 @@ export async function triggerManualSave() {
 
         renderTabs();
 
-        if (saved) {
+        if (saved && saved.abortedByUnmappable) {
+            updateStatus(t('encoding.unmappable.abortedStatus', { encoding: saved.encoding }), 'error', true);
+        } else if (saved === true) {
             if (isFirstSave) {
                 let prefix = '';
                 if (appState.saveMode === 'manual') {
@@ -369,9 +585,13 @@ export async function openExistingFile(filePath, suppressStatus = false) {
         }
         if (!ensureTauriApi()) return;
 
-        const res = await invoke('read_text_file', { filePath });
+        const res = await invoke('read_text_file', {
+            filePath,
+            defaultEol: appState.defaultEol || 'CRLF',
+        });
         const content = typeof res === 'string' ? res : (res && res.content !== undefined ? res.content : '');
-        const encoding = (res && typeof res === 'object' && res.encoding) ? res.encoding : 'UTF-8';
+        const encoding = (res && typeof res === 'object' && res.encoding) ? res.encoding : (appState.defaultEncoding || 'UTF-8');
+        const eol = (res && typeof res === 'object' && res.eol) ? res.eol : (appState.defaultEol || 'CRLF');
         const fileName = getFileNameFromPath(filePath);
         const languageSupport = await getLanguageSupport(fileName);
 
@@ -397,6 +617,7 @@ export async function openExistingFile(filePath, suppressStatus = false) {
             firstTab.filePath = filePath;
             firstTab.content = content;
             firstTab.encoding = encoding;
+            firstTab.eol = eol;
             firstTab.editorState = editorState;
             firstTab.wordWrap = appState.wordWrap;
             firstTab.lineNumbers = appState.lineNumbers;
@@ -418,6 +639,7 @@ export async function openExistingFile(filePath, suppressStatus = false) {
                 filePath: filePath,
                 content: content,
                 encoding: encoding,
+                eol: eol,
                 editorState: editorState,
                 wordWrap: appState.wordWrap,
                 lineNumbers: appState.lineNumbers,
@@ -437,7 +659,7 @@ export async function openExistingFile(filePath, suppressStatus = false) {
         }
 
         if (!suppressStatus) {
-            updateStatus(t('fs.status.opened', { fileName: `${fileName} (${encoding})` }), 'saved');
+            updateStatus(t('fs.status.opened', { fileName }), 'saved');
         }
         return true;
     } catch (error) {
