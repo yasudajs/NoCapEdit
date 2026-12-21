@@ -71,6 +71,14 @@ const DICT = {
                 convertTitle: "文字コードを変更して保存（変換）",
                 reopenTitle: "指定の文字コードで開き直す（再読み込み）"
             },
+            eolOption: {
+                CRLF: "CRLF (Windows)",
+                LF: "LF (Linux、Mac)",
+                CR: "CR (旧Mac)"
+            },
+            encodingOption: {
+                utf8Bom: "UTF-8 (BOM付き)"
+            },
             reopen: {
                 confirmTitle: "文字コードを指定して再読み込み",
                 confirmMessage: "未保存の変更があります。破棄して「{encoding}」で開き直しますか？",

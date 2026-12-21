@@ -198,7 +198,7 @@
                 <label for="defaultEncodingSelectModal" data-i18n="ui.dialog.settings.defaultEncoding.label">デフォルト文字コード:</label>
                 <select id="defaultEncodingSelectModal" class="settings-select" title="新規作成時のデフォルト文字コードを変更" data-i18n-title="ui.tooltip.defaultEncoding">
                     <option value="UTF-8">UTF-8</option>
-                    <option value="UTF-8(BOM)">UTF-8(BOM)</option>
+                    <option value="UTF-8(BOM)" data-i18n="status.encodingOption.utf8Bom">UTF-8 (BOM付き)</option>
                     <option value="Shift_JIS">Shift_JIS</option>
                     <option value="EUC-JP">EUC-JP</option>
                     <option value="UTF-16LE">UTF-16LE</option>
@@ -207,9 +207,9 @@
 
                 <label for="defaultEolSelectModal" data-i18n="ui.dialog.settings.defaultEol.label">デフォルト改行コード:</label>
                 <select id="defaultEolSelectModal" class="settings-select" title="新規作成時のデフォルト改行コードを変更" data-i18n-title="ui.tooltip.defaultEol">
-                    <option value="CRLF">CRLF</option>
-                    <option value="LF">LF</option>
-                    <option value="CR">CR</option>
+                    <option value="CRLF" data-i18n="status.eolOption.CRLF">CRLF (Windows)</option>
+                    <option value="LF" data-i18n="status.eolOption.LF">LF (Linux、Mac)</option>
+                    <option value="CR" data-i18n="status.eolOption.CR">CR (旧Mac)</option>
                 </select>
 
                 <label for="charCountModeSelectModal" data-i18n="ui.dialog.settings.charCount.label">文字数カウント:</label>

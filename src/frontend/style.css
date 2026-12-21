@@ -837,6 +837,10 @@ body.ruler-marker-dragging * {
     display: none;
 }
 
+.status-popup-menu.compact {
+    min-width: 156px;
+}
+
 .status-popup-header {
     padding: 5px 12px 3px;
     font-size: 10px;

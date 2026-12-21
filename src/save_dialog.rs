@@ -64,6 +64,8 @@ mod win_impl {
         default_eol: String,
         encoding_label: String,
         eol_label: String,
+        encoding_option_labels: Option<Vec<String>>,
+        eol_option_labels: Option<Vec<String>>,
     ) -> Result<Option<SaveDialogResult>, String> {
         unsafe {
             let hr = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
@@ -154,8 +156,18 @@ mod win_impl {
                 .AddComboBox(CTRL_EOL_COMBO)
                 .map_err(|e| e.to_string())?;
             for (idx, eol) in EOL_OPTIONS.iter().enumerate() {
+                let label = eol_option_labels
+                    .as_ref()
+                    .and_then(|labels| {
+                        if labels.len() == EOL_OPTIONS.len() {
+                            labels.get(idx).map(|s| s.as_str())
+                        } else {
+                            None
+                        }
+                    })
+                    .unwrap_or(*eol);
                 customize
-                    .AddControlItem(CTRL_EOL_COMBO, idx as u32, &HSTRING::from(*eol))
+                    .AddControlItem(CTRL_EOL_COMBO, idx as u32, &HSTRING::from(label))
                     .map_err(|e| e.to_string())?;
             }
             let default_eol_idx = EOL_OPTIONS
@@ -175,8 +187,18 @@ mod win_impl {
                 .AddComboBox(CTRL_ENCODING_COMBO)
                 .map_err(|e| e.to_string())?;
             for (idx, enc) in ENCODING_OPTIONS.iter().enumerate() {
+                let label = encoding_option_labels
+                    .as_ref()
+                    .and_then(|labels| {
+                        if labels.len() == ENCODING_OPTIONS.len() {
+                            labels.get(idx).map(|s| s.as_str())
+                        } else {
+                            None
+                        }
+                    })
+                    .unwrap_or(*enc);
                 customize
-                    .AddControlItem(CTRL_ENCODING_COMBO, idx as u32, &HSTRING::from(*enc))
+                    .AddControlItem(CTRL_ENCODING_COMBO, idx as u32, &HSTRING::from(label))
                     .map_err(|e| e.to_string())?;
             }
             let default_enc_idx = ENCODING_OPTIONS
@@ -238,6 +260,8 @@ pub async fn show_save_dialog_with_options(
     default_eol: String,
     encoding_label: String,
     eol_label: String,
+    encoding_option_labels: Option<Vec<String>>,
+    eol_option_labels: Option<Vec<String>>,
 ) -> Result<Option<SaveDialogResult>, String> {
     #[cfg(target_os = "windows")]
     {
@@ -252,6 +276,8 @@ pub async fn show_save_dialog_with_options(
                 default_eol,
                 encoding_label,
                 eol_label,
+                encoding_option_labels,
+                eol_option_labels,
             );
             let _ = tx.send(res);
         });

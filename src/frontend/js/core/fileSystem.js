@@ -213,6 +213,19 @@ export async function saveTabAs(tab) {
             defaultEol: currentEol,
             encodingLabel: t('fs.saveDialog.encodingLabel'),
             eolLabel: t('fs.saveDialog.eolLabel'),
+            encodingOptionLabels: [
+                'UTF-8',
+                t('status.encodingOption.utf8Bom'),
+                'Shift_JIS',
+                'EUC-JP',
+                'UTF-16LE',
+                'UTF-16BE',
+            ],
+            eolOptionLabels: [
+                t('status.eolOption.CRLF'),
+                t('status.eolOption.LF'),
+                t('status.eolOption.CR'),
+            ],
         });
     } catch (e) {
         console.warn('show_save_dialog invoke failed, fallback to saveDialog:', e);
