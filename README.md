@@ -28,11 +28,11 @@
 
 用途やユーザー環境に合わせて以下から選択してください。
 
-- **[ポータブル版（ZIP形式 / インストール不要）](https://github.com/yasudajs/NoCapEdit/releases/download/v2.18.0/NoCapEdit_v2.18.0_x64_portable.zip)**
+- **[ポータブル版（ZIP形式 / インストール不要）](https://github.com/yasudajs/NoCapEdit/releases/download/v2.19.0/NoCapEdit_v2.19.0_x64_portable.zip)**
   - ダウンロードしたフォルダを解凍するだけで、すぐに使い始められます。USBメモリなどに入れて持ち運ぶことも可能です。
-- **[標準インストーラー（EXE形式 / 推奨）](https://github.com/yasudajs/NoCapEdit/releases/download/v2.18.0/NoCapEdit_2.18.0_x64-setup.exe)**
+- **[標準インストーラー（EXE形式 / 推奨）](https://github.com/yasudajs/NoCapEdit/releases/download/v2.19.0/NoCapEdit_2.19.0_x64-setup.exe)**
   - パソコンの個人用エリアにインストールするため、管理者権限（パスワード入力等）なしで簡単に導入できます。迷ったらこちらがおすすめです。
-- **[システム全体用インストーラー（MSI形式）](https://github.com/yasudajs/NoCapEdit/releases/download/v2.18.0/NoCapEdit_2.18.0_x64_ja-JP.msi)**
+- **[システム全体用インストーラー（MSI形式）](https://github.com/yasudajs/NoCapEdit/releases/download/v2.19.0/NoCapEdit_2.19.0_x64_ja-JP.msi)**
   - 学校や職場などで、1台のパソコンを複数のユーザーで使う場合に適しています。（※インストールには管理者権限が必要です）
 
 > [!IMPORTANT]
@@ -83,9 +83,10 @@
    - 作業中に一時的に調整したい場合は、`Ctrl` + `マウスホイール` （または `Ctrl` + `+` / `-`）でフォントの拡大縮小、`Ctrl` + `Shift` + `マウスホイール` で行間の拡大縮小が可能です。変更内容は `Ctrl + 0` でいつでも標準設定にリセットできます。
    - **等幅フォント**（文字の横幅がそろっていて、プログラムやメモが整然と読みやすくなるフォント）と、それ以外のフォントを分けて選ぶことができます（遅延読み込み対応）。
 
-6. **名前をつけて保存機能 (`Ctrl + Shift + S`)**
-   - Windows標準の「名前をつけて保存」ダイアログ（Common Item Dialog）を開き、任意のフォルダや別ドライブへの保存・別名保存が可能です。
+6. **名前をつけて保存機能 (`Ctrl + Shift + S`) と文字コード・改行コード選択**
+   - Windows標準の「名前をつけて保存」ダイアログ（Common Item Dialog）を開き、任意のフォルダや別ドライブへの保存・別名保存が可能です。ダイアログ下部のドロップダウンから**文字コード**（`UTF-8`, `UTF-8(BOM)`, `Shift_JIS`, `EUC-JP`, `UTF-16LE`, `UTF-16BE`）および**改行コード**（`CRLF`, `LF`, `CR`）を指定して保存できます。
    - `NoCapEdit Text (*.nctx)` のほか、`*.txt`、`*.csv`、`すべてのファイル (*.*)` の拡張子フィルターに対応し、保存形式を自由に選択できます。
+   - ウィンドウ下部のステータスバー右端には現在の改行コードと文字コードが常時表示され、クリックすることでポップアップメニューからその場で改行コードの変更や文字コードの変換・再読み込みを行えます（新規作成時の初期値は設定画面から変更可能）。
 
 7. **拡張子別ファイルアイコンと Windows 連携**
    - NoCapEditに関連付けられたファイル（全47拡張子対応）に対し、エクスプローラー一覧で一目でファイル種別が判別できる**拡張子別専用アイコン**を導入。
