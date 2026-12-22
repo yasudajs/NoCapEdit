@@ -2,6 +2,7 @@
 name = "NoCapEdit"
 version = "2.19.1"
 edition = "2021"
+license = "AGPL-3.0-or-later"
 
 [dependencies]
 tauri = { version = "1.6", features = [ "window-set-title", "window-show", "window-create", "window-close", "window-set-focus", "shell-open", "dialog-open", "dialog-save"] }
