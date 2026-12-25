@@ -665,26 +665,62 @@ pub fn get_launch_file() -> Option<String> {
 #[derive(Debug, Serialize, Clone, PartialEq, Eq)]
 pub struct SystemFontInfo {
     family: String,
+    display_name: String,
     is_monospace: bool,
+}
+
+fn extract_font_names(families: &[(String, fontdb::Language)]) -> Option<(String, String)> {
+    let family = families.first()?.0.clone();
+    let display_name = families
+        .iter()
+        .find(|(_, lang)| *lang == fontdb::Language::Japanese_Japan)
+        .map(|(name, _)| name.clone())
+        .unwrap_or_else(|| family.clone());
+    Some((family, display_name))
+}
+
+fn collect_unique_fonts(entries: Vec<SystemFontInfo>) -> Vec<SystemFontInfo> {
+    let mut map: std::collections::HashMap<String, SystemFontInfo> = std::collections::HashMap::new();
+    for entry in entries {
+        map.entry(entry.family.clone())
+            .and_modify(|existing| {
+                if entry.is_monospace {
+                    existing.is_monospace = true;
+                }
+                if existing.display_name == existing.family && entry.display_name != entry.family {
+                    existing.display_name = entry.display_name.clone();
+                }
+            })
+            .or_insert(entry);
+    }
+
+    let mut fonts: Vec<SystemFontInfo> = map.into_values().collect();
+    fonts.sort_by(|a, b| {
+        a.display_name
+            .to_lowercase()
+            .cmp(&b.display_name.to_lowercase())
+            .then_with(|| a.family.to_lowercase().cmp(&b.family.to_lowercase()))
+    });
+    fonts
 }
 
 #[tauri::command]
 pub fn get_system_fonts() -> Vec<SystemFontInfo> {
     let mut db = fontdb::Database::new();
     db.load_system_fonts();
-    
-    let mut fonts: Vec<SystemFontInfo> = db.faces()
+
+    let entries: Vec<SystemFontInfo> = db
+        .faces()
         .filter_map(|face| {
-            face.families.first().map(|(name, _)| SystemFontInfo {
-                family: name.clone(),
+            extract_font_names(&face.families).map(|(family, display_name)| SystemFontInfo {
+                family,
+                display_name,
                 is_monospace: face.monospaced,
             })
         })
         .collect();
-    
-    fonts.sort_by(|a, b| a.family.cmp(&b.family));
-    fonts.dedup_by(|a, b| a.family == b.family);
-    fonts
+
+    collect_unique_fonts(entries)
 }
 
 #[tauri::command]
@@ -1004,6 +1040,67 @@ mod tests {
         File::create(&ext_file).unwrap();
         delete_text_file(ext_file, Some(home.clone())).unwrap();
         assert!(external_dir.exists());
+    }
+
+    #[test]
+    fn test_extract_font_names_prefers_japanese_display_name() {
+        let families = vec![
+            ("MS Mincho".to_string(), fontdb::Language::English_UnitedStates),
+            ("ＭＳ 明朝".to_string(), fontdb::Language::Japanese_Japan),
+        ];
+        let result = extract_font_names(&families).unwrap();
+        assert_eq!(result.0, "MS Mincho");
+        assert_eq!(result.1, "ＭＳ 明朝");
+    }
+
+    #[test]
+    fn test_extract_font_names_falls_back_to_primary_family() {
+        let families = vec![
+            ("Consolas".to_string(), fontdb::Language::English_UnitedStates),
+        ];
+        let result = extract_font_names(&families).unwrap();
+        assert_eq!(result.0, "Consolas");
+        assert_eq!(result.1, "Consolas");
+        assert!(extract_font_names(&[]).is_none());
+    }
+
+    #[test]
+    fn test_collect_unique_fonts_merges_and_sorts_case_insensitively() {
+        let entries = vec![
+            SystemFontInfo {
+                family: "Yu Gothic".to_string(),
+                display_name: "Yu Gothic".to_string(),
+                is_monospace: false,
+            },
+            SystemFontInfo {
+                family: "Yu Gothic".to_string(),
+                display_name: "游ゴシック".to_string(),
+                is_monospace: false,
+            },
+            SystemFontInfo {
+                family: "consolas".to_string(),
+                display_name: "consolas".to_string(),
+                is_monospace: false,
+            },
+            SystemFontInfo {
+                family: "consolas".to_string(),
+                display_name: "consolas".to_string(),
+                is_monospace: true,
+            },
+            SystemFontInfo {
+                family: "Arial".to_string(),
+                display_name: "Arial".to_string(),
+                is_monospace: false,
+            },
+        ];
+
+        let fonts = collect_unique_fonts(entries);
+        assert_eq!(fonts.len(), 3);
+        assert_eq!(fonts[0].family, "Arial");
+        assert_eq!(fonts[1].family, "consolas");
+        assert!(fonts[1].is_monospace);
+        assert_eq!(fonts[2].family, "Yu Gothic");
+        assert_eq!(fonts[2].display_name, "游ゴシック");
     }
 }
 

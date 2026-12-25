@@ -40,6 +40,7 @@ export let appState = {
     forceClosing: false,
     fontsLoaded: false,
     fontsLoading: false,
+    systemFonts: [],
 };
 
 // 設定画面を開く前のエディタのカーソル状態を保持する
@@ -67,7 +68,11 @@ export const elements = {
     tabsContainer: null,
     addTabBtn: null,
     settingsBtn: null,
-    fontFamilySelectModal: null,
+    fontFamilyTrigger: null,
+    fontFamilyTriggerLabel: null,
+    fontPickerPopup: null,
+    fontPickerSearch: null,
+    fontPickerList: null,
     fontSizeSelectModal: null,
     lineHeightSelectModal: null,
     tabBehaviorSelectModal: null,

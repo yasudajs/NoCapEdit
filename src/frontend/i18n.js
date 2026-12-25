@@ -42,6 +42,8 @@ const DICT = {
             },
             font: {
                 loading: "フォント読み込み中...",
+                searchPlaceholder: "フォント名を検索...",
+                noResults: "該当するフォントがありません",
                 group: {
                     monospace: "等幅フォント",
                     other: "その他のフォント"

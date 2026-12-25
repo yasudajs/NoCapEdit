@@ -116,10 +116,11 @@
                     <option value="false" data-i18n="ui.dialog.settings.fileOrganization.off">無効（ホームフォルダ直下）</option>
                 </select>
 
-                <label for="fontFamilySelectModal" data-i18n="ui.dialog.settings.font.label">フォント:</label>
-                <select id="fontFamilySelectModal" class="font-select" title="フォントを変更" data-i18n-title="ui.tooltip.fontSelect">
-                    <option value="default" data-i18n="ui.dialog.settings.font.default">デフォルト (Monospace)</option>
-                </select>
+                <label for="fontFamilyTrigger" data-i18n="ui.dialog.settings.font.label">フォント:</label>
+                <button type="button" id="fontFamilyTrigger" class="font-picker-trigger" aria-haspopup="listbox" aria-expanded="false" title="フォントを変更" data-i18n-title="ui.tooltip.fontSelect">
+                    <span id="fontFamilyTriggerLabel" class="font-picker-trigger-label" data-i18n="ui.dialog.settings.font.default">デフォルト (Monospace)</span>
+                    <span class="font-picker-trigger-arrow" aria-hidden="true">▾</span>
+                </button>
 
                 <label for="fontSizeSelectModal" data-i18n="ui.dialog.settings.fontSize.label">フォントサイズ:</label>
                 <select id="fontSizeSelectModal" class="settings-select" title="フォントサイズを変更" data-i18n-title="ui.tooltip.fontSize">
@@ -299,6 +300,14 @@
                 <button id="confirmOkBtn" class="btn-primary" data-i18n="ui.dialog.confirm.ok">OK</button>
             </div>
         </div>
+    </div>
+
+    <!-- フォント選択カスタムドロップダウン -->
+    <div id="fontPickerPopup" class="font-picker-popup hidden" role="dialog" aria-label="フォント選択">
+        <div class="font-picker-search-wrap">
+            <input type="text" id="fontPickerSearch" class="font-picker-search" autocomplete="off" spellcheck="false" placeholder="フォント名を検索..." data-i18n-placeholder="settings.font.searchPlaceholder">
+        </div>
+        <div id="fontPickerList" class="font-picker-list" role="listbox"></div>
     </div>
 
     <script type="module" src="js/main.js"></script>

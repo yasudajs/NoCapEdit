@@ -7,7 +7,8 @@ import { updateEditorMetrics, onEditorInput, applyFontSize, applyLineHeight, app
 import { initCodeMirror } from './ui/codemirror.js';
 import { initRuler, syncRulerScroll } from './ui/ruler.js';
 import { toggleSettingsDialog, closeSettingsDialog, openSettingsDialog, onThemeChange, onFontFamilyChange, saveSettings, setupSettingsNavigation } from './ui/settings.js';
-import { applyThemeUI, loadSystemFonts, applyFontFamily, setShouldOpenFontPicker } from './ui/theme.js';
+import { applyThemeUI, applyFontFamily } from './ui/theme.js';
+import { initFontPicker, updateFontPickerTriggerLabel } from './ui/fontPicker.js';
 import { setupKeyboardShortcuts } from './ui/shortcuts.js';
 import { initFindReplace } from './ui/findReplace.js';
 import { initGotoLine } from './ui/gotoLine.js';
@@ -164,14 +165,8 @@ async function init() {
         applyAutoIndent(appState.autoIndent);
         applyAutoCloseBrackets(appState.autoCloseBrackets);
 
-        // 前回の適用フォントが default 以外の場合、一覧をロードする前にモーダルドロップダウンに項目を追加しておく
-        if (appState.fontFamily !== 'default' && elements.fontFamilySelectModal) {
-            const option = document.createElement('option');
-            option.value = appState.fontFamily;
-            option.textContent = appState.fontFamily;
-            option.selected = true;
-            elements.fontFamilySelectModal.appendChild(option);
-        }
+        // トリガーボタンに現在設定中のフォント名を表示
+        updateFontPickerTriggerLabel();
 
         // CodeMirror エディタの初期化
         if (elements.editor) {
@@ -255,32 +250,9 @@ function setupUIEventListeners() {
     if (elements.themeSelectModal) {
         elements.themeSelectModal.addEventListener('change', (e) => onThemeChange(e.target.value));
     }
-    if (elements.fontFamilySelectModal) {
-        elements.fontFamilySelectModal.addEventListener('change', onFontFamilyChange);
-        elements.fontFamilySelectModal.addEventListener('mousedown', (e) => {
-            if (!appState.fontsLoaded) {
-                e.preventDefault();
-                setShouldOpenFontPicker(true);
-                if (!appState.fontsLoading) {
-                    loadSystemFonts();
-                }
-            }
-        });
-        elements.fontFamilySelectModal.addEventListener('focus', () => {
-            if (!appState.fontsLoaded && !appState.fontsLoading) {
-                loadSystemFonts();
-            }
-        });
-        elements.fontFamilySelectModal.addEventListener('keydown', (e) => {
-            if (!appState.fontsLoaded && (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-                e.preventDefault();
-                setShouldOpenFontPicker(true);
-                if (!appState.fontsLoading) {
-                    loadSystemFonts();
-                }
-            }
-        });
-    }
+    initFontPicker({
+        onSelect: (family) => onFontFamilyChange(family),
+    });
     if (elements.fontSizeSelectModal) {
         elements.fontSizeSelectModal.addEventListener('change', async () => {
             await saveSettings();
