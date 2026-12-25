@@ -5,7 +5,8 @@ import { updateStatus, renderTabs, createNewTab, getCurrentTab, updateTabStatus 
 import { updateEditorMetrics, applyWordWrap, applyLineNumbers, applyRuler, applyIndentGuides, applyInvisibleCharacters, applyAutoIndent, applyAutoCloseBrackets, applyFontSize, applyLineHeight } from './editor.js';
 import { getSelection, setSelection, focusEditor, updateIndent } from './codemirror.js';
 import { autoSave, shouldDeleteEmptyFile, promptAndOrganizeExistingFiles } from '../core/fileSystem.js';
-import { applyThemeUI, applyFontFamily, loadSystemFonts } from './theme.js';
+import { applyThemeUI, applyFontFamily } from './theme.js';
+import { closeFontPicker, isFontPickerOpen, updateFontPickerTriggerLabel } from './fontPicker.js';
 
 import { saveApplicationSettings } from '../core/settingsManager.js';
 
@@ -20,6 +21,7 @@ export function toggleSettingsDialog() {
 
 export function closeSettingsDialog() {
     if (!elements.settingsDialog) return;
+    closeFontPicker(false);
     elements.settingsDialog.classList.add('hidden');
     if (elements.settingsBtn) {
         elements.settingsBtn.classList.remove('open');
@@ -45,6 +47,7 @@ export function openSettingsDialog(isMissingFolder = false) {
     if (elements.fileOrganizationSelectModal) {
         elements.fileOrganizationSelectModal.value = appState.fileOrganization ? 'true' : 'false';
     }
+    updateFontPickerTriggerLabel();
     if (elements.fontSizeSelectModal) {
         elements.fontSizeSelectModal.value = String(appState.savedFontSize || appState.fontSize || 20);
     }
@@ -136,10 +139,14 @@ export function setupSettingsNavigation() {
     if (!elements.settingsDialog) return;
 
     elements.settingsDialog.addEventListener('keydown', (e) => {
-        // Esc キーで設定を閉じる
+        // Esc キーで設定を閉じる（フォントピッカー展開中はピッカーのみ閉じる）
         if (e.key === 'Escape') {
             e.preventDefault();
             e.stopPropagation();
+            if (isFontPickerOpen()) {
+                closeFontPicker(true);
+                return;
+            }
             closeSettingsDialog();
             return;
         }
@@ -149,7 +156,7 @@ export function setupSettingsNavigation() {
             const focusableElements = [
                 elements.browseFolderBtn,
                 elements.fileOrganizationSelectModal,
-                elements.fontFamilySelectModal,
+                elements.fontFamilyTrigger,
                 elements.fontSizeSelectModal,
                 elements.lineHeightSelectModal,
                 elements.tabBehaviorSelectModal,
@@ -319,12 +326,13 @@ export async function onThemeChange(newTheme) {
 }
 
 
-export function onFontFamilyChange(event) {
-    const selectEl = event && event.target ? event.target
-        : (elements.fontFamilySelectModal);
-    if (selectEl) {
-        appState.fontFamily = selectEl.value;
+export function onFontFamilyChange(newFamilyOrEvent) {
+    if (typeof newFamilyOrEvent === 'string') {
+        appState.fontFamily = newFamilyOrEvent;
+    } else if (newFamilyOrEvent && newFamilyOrEvent.target) {
+        appState.fontFamily = newFamilyOrEvent.target.value;
     }
+    updateFontPickerTriggerLabel();
     applyFontFamily();
     saveSettings();
 }
