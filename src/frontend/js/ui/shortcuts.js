@@ -4,7 +4,7 @@ import { switchTabByOffset, createNewTab, closeTab } from './tabs.js';
 import { toggleSettingsDialog } from './settings.js';
 import { openFind, openReplace, closeFind, isFindWidgetOpen } from './findReplace.js';
 import { toggleGoto, closeGoto, isGotoOpen } from './gotoLine.js';
-import { openPrintDialog, closePrintDialog, isPrintDialogOpen } from './printDialog.js';
+import { openPrintDialog, closePrintDialog, isPrintDialogOpen, isMacroMenuOpen, closeMacroMenu } from './printDialog.js';
 import { appState, elements } from '../state.js';
 import { appWindow } from '../core/tauri.js';
 import { t } from '../../i18n.js';
@@ -50,7 +50,11 @@ export function setupKeyboardShortcuts() {
             }
             if (e.key === 'Escape' || e.code === 'Escape') {
                 e.preventDefault();
-                closePrintDialog();
+                if (isMacroMenuOpen()) {
+                    closeMacroMenu();
+                } else {
+                    closePrintDialog('escape-key');
+                }
                 return;
             }
             if (e.ctrlKey && (e.key === 'p' || e.key === 'P' || e.code === 'KeyP' || e.key === 'r' || e.key === 'R' || e.code === 'KeyR')) {

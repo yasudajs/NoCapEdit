@@ -477,6 +477,7 @@ const DICT = {
                             filePath: "&n  パス名",
                             page: "&p  ページ",
                             totalPages: "&a  全ページ",
+                            pageOfTotal: "&p / &a  ページ / 全ページ",
                             date: "&d  日付",
                             time: "&t  時刻"
                         }

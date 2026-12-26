@@ -27,6 +27,7 @@ let previewTimer = null;
 let activeMacroTargetId = null;
 let currentPrintConfig = null;
 let lastPrintDate = new Date();
+let overlayMouseDownOnSelf = false;
 
 // DOM 要素参照
 let ui = {};
@@ -726,7 +727,11 @@ async function handlePresetDelete() {
     }
 }
 
-function closeMacroMenu() {
+export function isMacroMenuOpen() {
+    return !!(ui.macroMenu && !ui.macroMenu.classList.contains('hidden'));
+}
+
+export function closeMacroMenu() {
     if (ui.macroMenu) {
         ui.macroMenu.classList.add('hidden');
     }
@@ -915,9 +920,11 @@ export async function openPrintDialog() {
     }
 }
 
-export function closePrintDialog() {
+export function closePrintDialog(reason = 'unknown') {
     if (!isOpen) return;
+    console.debug('[printDialog] closePrintDialog:', reason, new Error().stack);
     isOpen = false;
+    overlayMouseDownOnSelf = false;
     clearTimeout(previewTimer);
     closeMacroMenu();
     closePresetSaveBar();
@@ -997,11 +1004,16 @@ export function initPrintDialog() {
         }
     });
 
-    ui.headerCloseBtn?.addEventListener('click', closePrintDialog);
-    ui.cancelBtn?.addEventListener('click', closePrintDialog);
+    ui.headerCloseBtn?.addEventListener('click', () => closePrintDialog('header-close-btn'));
+    ui.cancelBtn?.addEventListener('click', () => closePrintDialog('cancel-btn'));
+    ui.dialog.addEventListener('mousedown', (e) => {
+        overlayMouseDownOnSelf = (e.target === ui.dialog);
+    });
     ui.dialog.addEventListener('click', (e) => {
-        if (e.target === ui.dialog) {
-            closePrintDialog();
+        const shouldClose = overlayMouseDownOnSelf && e.target === ui.dialog;
+        overlayMouseDownOnSelf = false;
+        if (shouldClose) {
+            closePrintDialog('overlay-click');
         }
     });
 
