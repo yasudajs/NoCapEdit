@@ -485,7 +485,7 @@ const DICT = {
                     remember: "設定を記憶する",
                     preview: {
                         title: "プレビュー",
-                        meta: "約 {pages} ページ（{paper} / {orientation}）",
+                        meta: "{pages} ページ [{paper} / {orientation}]",
                         truncatedNotice: "※ プレビューは先頭 {max} ページまで表示しています（実際の印刷では全 {total} ページ出力されます）"
                     },
                     actions: {
