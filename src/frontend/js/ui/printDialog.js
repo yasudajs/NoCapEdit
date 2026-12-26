@@ -76,10 +76,8 @@ function getTabSize() {
     return (appState.tabBehavior === 'tab2' || appState.tabBehavior === 'space2') ? 2 : 4;
 }
 
-function pxToPt(px) {
-    const val = Number(px) || 20;
-    const pt = Math.round((val * 72 / 96) * 2) / 2;
-    return Math.min(72, Math.max(6, pt));
+function toRenderFontSizePt(displaySize) {
+    return clampNumber(displaySize, 6, 72, 20) * 0.75;
 }
 
 function clampNumber(val, min, max, fallback) {
@@ -141,7 +139,7 @@ function populateFontSelect(selectedFamily) {
 function getEditorDefaultPrintConfig() {
     return {
         font_family: resolveAvailableFontFamily(appState.fontFamily || 'default'),
-        font_size_pt: pxToPt(appState.fontSize || 20),
+        font_size_pt: clampNumber(appState.fontSize || 20, 6, 72, 20),
         line_height: clampNumber(appState.lineHeight || 1.5, 1.0, 3.0, 1.5),
         line_numbers: !!appState.lineNumbers,
         selection_line_number_mode: 'original',
@@ -449,6 +447,7 @@ function renderPreview() {
     const maxLineNum = displayLines.reduce((acc, l) => Math.max(acc, l.lineNumber), 1);
     const gutterWidthCh = Math.max(3, String(maxLineNum).length + 1);
     const fontFamilyCss = buildPrintFontFamilyCss(cfg.font_family);
+    const renderFontSizePt = toRenderFontSizePt(cfg.font_size_pt);
     const tabSize = getTabSize();
 
     // 隠し計測コンテナで各行の実際の折り返し高さを計測
@@ -459,7 +458,7 @@ function renderPreview() {
     measurer.style.visibility = 'hidden';
     measurer.style.width = `${contentWidthPx}px`;
     measurer.style.fontFamily = fontFamilyCss;
-    measurer.style.fontSize = `${cfg.font_size_pt}pt`;
+    measurer.style.fontSize = `${renderFontSizePt}pt`;
     measurer.style.lineHeight = String(cfg.line_height);
     measurer.style.tabSize = String(tabSize);
     document.body.appendChild(measurer);
@@ -478,7 +477,7 @@ function renderPreview() {
     let currentHeight = 0;
 
     for (const item of rowElements) {
-        const h = item.el.getBoundingClientRect().height || (cfg.font_size_pt * 1.333 * cfg.line_height);
+        const h = item.el.getBoundingClientRect().height || (renderFontSizePt * 1.333 * cfg.line_height);
         if (currentPageLines.length > 0 && currentHeight + h > contentHeightPx) {
             pages.push(currentPageLines);
             currentPageLines = [item.lineObj];
@@ -555,7 +554,7 @@ function renderPreview() {
         const contentEl = document.createElement('div');
         contentEl.className = 'print-preview-content';
         contentEl.style.fontFamily = fontFamilyCss;
-        contentEl.style.fontSize = `${cfg.font_size_pt}pt`;
+        contentEl.style.fontSize = `${renderFontSizePt}pt`;
         contentEl.style.lineHeight = String(cfg.line_height);
         contentEl.style.tabSize = String(tabSize);
 
@@ -857,7 +856,7 @@ async function executePrint() {
     const gutterWidthCh = Math.max(3, String(maxLineNum).length + 1);
 
     ui.sheetContainer.style.fontFamily = buildPrintFontFamilyCss(cfg.font_family);
-    ui.sheetContainer.style.fontSize = `${cfg.font_size_pt}pt`;
+    ui.sheetContainer.style.fontSize = `${toRenderFontSizePt(cfg.font_size_pt)}pt`;
     ui.sheetContainer.style.lineHeight = String(cfg.line_height);
     ui.sheetContainer.style.tabSize = String(getTabSize());
 
