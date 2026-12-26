@@ -410,7 +410,7 @@ const DICT = {
                     emptyNotice: "印刷するテキストがありません",
                     preset: {
                         label: "プリセット:",
-                        none: "（プリセットを選択）",
+                        none: "（プリセットを選択 / 新規作成）",
                         create: "作成",
                         save: "保存",
                         delete: "削除",
