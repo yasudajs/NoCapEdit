@@ -168,27 +168,32 @@ function hasFooterText(cfg) {
 }
 
 function enforceMarginLimits(cfg) {
-    const topMin = hasHeaderText(cfg) ? 12 : 0;
-    const bottomMin = hasFooterText(cfg) ? 12 : 0;
+    const minMargin = (hasHeaderText(cfg) || hasFooterText(cfg)) ? 12 : 0;
 
-    cfg.margin_top_mm = Math.round(clampNumber(cfg.margin_top_mm, topMin, 50, 20));
-    cfg.margin_bottom_mm = Math.round(clampNumber(cfg.margin_bottom_mm, bottomMin, 50, 20));
-    cfg.margin_left_mm = Math.round(clampNumber(cfg.margin_left_mm, 0, 50, 20));
-    cfg.margin_right_mm = Math.round(clampNumber(cfg.margin_right_mm, 0, 50, 20));
+    cfg.margin_top_mm = Math.round(clampNumber(cfg.margin_top_mm, minMargin, 50, 20));
+    cfg.margin_bottom_mm = Math.round(clampNumber(cfg.margin_bottom_mm, minMargin, 50, 20));
+    cfg.margin_left_mm = Math.round(clampNumber(cfg.margin_left_mm, minMargin, 50, 20));
+    cfg.margin_right_mm = Math.round(clampNumber(cfg.margin_right_mm, minMargin, 50, 20));
 
     if (ui.marginTop) {
-        ui.marginTop.min = String(topMin);
+        ui.marginTop.min = String(minMargin);
         ui.marginTop.value = String(cfg.margin_top_mm);
     }
     if (ui.marginBottom) {
-        ui.marginBottom.min = String(bottomMin);
+        ui.marginBottom.min = String(minMargin);
         ui.marginBottom.value = String(cfg.margin_bottom_mm);
     }
-    if (ui.marginLeft) ui.marginLeft.value = String(cfg.margin_left_mm);
-    if (ui.marginRight) ui.marginRight.value = String(cfg.margin_right_mm);
+    if (ui.marginLeft) {
+        ui.marginLeft.min = String(minMargin);
+        ui.marginLeft.value = String(cfg.margin_left_mm);
+    }
+    if (ui.marginRight) {
+        ui.marginRight.min = String(minMargin);
+        ui.marginRight.value = String(cfg.margin_right_mm);
+    }
 
     if (ui.marginHint) {
-        if (topMin > 0 || bottomMin > 0) {
+        if (minMargin > 0) {
             ui.marginHint.classList.remove('hidden');
         } else {
             ui.marginHint.classList.add('hidden');

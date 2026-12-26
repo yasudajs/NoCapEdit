@@ -462,7 +462,7 @@ const DICT = {
                         marginBottom: "下余白 (mm):",
                         marginLeft: "左余白 (mm):",
                         marginRight: "右余白 (mm):",
-                        marginMinHint: "※ヘッダー／フッター入力時は上下余白の最小値が 12 mm になります"
+                        marginMinHint: "※ヘッダー／フッター入力時は上下左右余白の最小値が 12 mm になります"
                     },
                     headerFooter: {
                         section: "ヘッダー・フッター",

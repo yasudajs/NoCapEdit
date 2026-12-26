@@ -111,23 +111,19 @@ impl PrintPresetData {
         self.paper_size = sanitize_paper_size(&self.paper_size);
         self.orientation = sanitize_orientation(&self.orientation);
 
-        let top_min =
-            if has_any_margin_text(&self.header_left, &self.header_center, &self.header_right) {
-                12
-            } else {
-                0
-            };
-        let bottom_min =
-            if has_any_margin_text(&self.footer_left, &self.footer_center, &self.footer_right) {
+        let margin_min =
+            if has_any_margin_text(&self.header_left, &self.header_center, &self.header_right)
+                || has_any_margin_text(&self.footer_left, &self.footer_center, &self.footer_right)
+            {
                 12
             } else {
                 0
             };
 
-        self.margin_top_mm = self.margin_top_mm.clamp(top_min, 50);
-        self.margin_bottom_mm = self.margin_bottom_mm.clamp(bottom_min, 50);
-        self.margin_left_mm = self.margin_left_mm.clamp(0, 50);
-        self.margin_right_mm = self.margin_right_mm.clamp(0, 50);
+        self.margin_top_mm = self.margin_top_mm.clamp(margin_min, 50);
+        self.margin_bottom_mm = self.margin_bottom_mm.clamp(margin_min, 50);
+        self.margin_left_mm = self.margin_left_mm.clamp(margin_min, 50);
+        self.margin_right_mm = self.margin_right_mm.clamp(margin_min, 50);
     }
 }
 

@@ -198,21 +198,18 @@ impl PrintSettings {
         self.paper_size = sanitize_paper_size(&self.paper_size);
         self.orientation = sanitize_orientation(&self.orientation);
 
-        let top_min = if has_any_margin_text(&self.header_left, &self.header_center, &self.header_right) {
-            12
-        } else {
-            0
-        };
-        let bottom_min = if has_any_margin_text(&self.footer_left, &self.footer_center, &self.footer_right) {
+        let margin_min = if has_any_margin_text(&self.header_left, &self.header_center, &self.header_right)
+            || has_any_margin_text(&self.footer_left, &self.footer_center, &self.footer_right)
+        {
             12
         } else {
             0
         };
 
-        self.margin_top_mm = self.margin_top_mm.clamp(top_min, 50);
-        self.margin_bottom_mm = self.margin_bottom_mm.clamp(bottom_min, 50);
-        self.margin_left_mm = self.margin_left_mm.clamp(0, 50);
-        self.margin_right_mm = self.margin_right_mm.clamp(0, 50);
+        self.margin_top_mm = self.margin_top_mm.clamp(margin_min, 50);
+        self.margin_bottom_mm = self.margin_bottom_mm.clamp(margin_min, 50);
+        self.margin_left_mm = self.margin_left_mm.clamp(margin_min, 50);
+        self.margin_right_mm = self.margin_right_mm.clamp(margin_min, 50);
     }
 }
 
@@ -654,19 +651,21 @@ mod tests {
         assert_eq!(p.selection_line_number_mode, "original");
         assert_eq!(p.paper_size, "A4");
         assert_eq!(p.orientation, "portrait");
-        // ヘッダー・フッター入力があるため上下余白の最小値は 12mm
+        // ヘッダー・フッター入力があるため上下左右余白の最小値は 12mm
         assert_eq!(p.margin_top_mm, 12);
         assert_eq!(p.margin_bottom_mm, 12);
         assert_eq!(p.margin_left_mm, 50);
-        assert_eq!(p.margin_right_mm, 0);
+        assert_eq!(p.margin_right_mm, 12);
 
         // ヘッダー・フッターが空なら 0mm まで許可される
         p.header_left.clear();
         p.footer_center.clear();
         p.margin_top_mm = 0;
         p.margin_bottom_mm = 0;
+        p.margin_right_mm = 0;
         p.sanitize();
         assert_eq!(p.margin_top_mm, 0);
         assert_eq!(p.margin_bottom_mm, 0);
+        assert_eq!(p.margin_right_mm, 0);
     }
 }
