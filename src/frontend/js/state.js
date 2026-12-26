@@ -33,6 +33,7 @@ export let appState = {
     fileOrganization: true,
     defaultEncoding: 'UTF-8',
     defaultEol: 'CRLF',
+    printSettings: null,
     isDirty: false,
     autosaveTimer: null,
     initialized: false,
@@ -127,6 +128,8 @@ export const elements = {
     confirmCancelBtn: null,
     confirmOkBtn: null,
     releaseLink: null,
+    printDialog: null,
+    printSheetContainer: null,
 };
 
 // DOM要素のキャッシュを再取得する関数（現状は起動時の一回でOK）

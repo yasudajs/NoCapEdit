@@ -4,6 +4,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use tempfile::NamedTempFile;
 
+use crate::print_presets::{delete_preset, list_presets, load_preset, save_preset, PrintPresetData};
 use crate::save_dialog::{show_save_dialog_with_options, DialogFilterInput, SaveDialogResult};
 use crate::settings::{sanitize_encoding, sanitize_eol, AppSettings, SettingsResponse};
 use crate::FILE_EXTENSION;
@@ -189,6 +190,7 @@ pub fn get_settings() -> SettingsResponse {
         file_organization: settings.file_organization,
         default_encoding: settings.default_encoding,
         default_eol: settings.default_eol,
+        print_settings: settings.print_settings,
         is_first_launch: !AppSettings::exists(),
         home_folder_exists: settings.home_folder.exists(),
         app_version: env!("CARGO_PKG_VERSION").to_string(),
@@ -197,10 +199,11 @@ pub fn get_settings() -> SettingsResponse {
 
 #[tauri::command]
 pub fn save_settings(
-    settings: AppSettings,
+    mut settings: AppSettings,
 ) -> Result<(), String> {
     // ホームフォルダが存在しなければ作成
     fs::create_dir_all(&settings.home_folder).map_err(|e| e.to_string())?;
+    settings.print_settings.sanitize();
     
     settings.save().map_err(|e| e.to_string())
 }
@@ -732,6 +735,30 @@ pub fn apply_theme(window: tauri::Window, theme: String) -> Result<(), String> {
 #[tauri::command]
 pub fn is_debug() -> bool {
     cfg!(debug_assertions)
+}
+
+#[tauri::command]
+pub fn list_print_presets(home_folder: PathBuf) -> Result<Vec<String>, String> {
+    list_presets(&home_folder)
+}
+
+#[tauri::command]
+pub fn load_print_preset(home_folder: PathBuf, name: String) -> Result<PrintPresetData, String> {
+    load_preset(&home_folder, &name)
+}
+
+#[tauri::command]
+pub fn save_print_preset(
+    home_folder: PathBuf,
+    name: String,
+    preset: PrintPresetData,
+) -> Result<(), String> {
+    save_preset(&home_folder, &name, &preset)
+}
+
+#[tauri::command]
+pub fn delete_print_preset(home_folder: PathBuf, name: String) -> Result<(), String> {
+    delete_preset(&home_folder, &name)
 }
 
 #[cfg(target_os = "windows")]

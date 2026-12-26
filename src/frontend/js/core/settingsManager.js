@@ -27,7 +27,8 @@ export async function saveApplicationSettings() {
                 auto_close_brackets: appState.autoCloseBrackets,
                 file_organization: appState.fileOrganization,
                 default_encoding: appState.defaultEncoding || 'UTF-8',
-                default_eol: appState.defaultEol || 'CRLF'
+                default_eol: appState.defaultEol || 'CRLF',
+                print_settings: appState.printSettings || undefined
             }
         });
     } catch (error) {

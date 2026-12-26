@@ -13,6 +13,7 @@ import { setupKeyboardShortcuts } from './ui/shortcuts.js';
 import { initFindReplace } from './ui/findReplace.js';
 import { initGotoLine } from './ui/gotoLine.js';
 import { initStatusEncodingMenu } from './ui/statusEncodingMenu.js';
+import { initPrintDialog } from './ui/printDialog.js';
 import { checkNewVersion } from './core/updater.js';
 
 function registerCloseHandler() {
@@ -89,6 +90,7 @@ async function init() {
         appState.fileOrganization = settings.file_organization !== undefined ? settings.file_organization : false;
         appState.defaultEncoding = settings.default_encoding || 'UTF-8';
         appState.defaultEol = settings.default_eol || 'CRLF';
+        appState.printSettings = settings.print_settings || null;
 
         if (elements.fontSizeSelectModal) {
             elements.fontSizeSelectModal.value = String(appState.fontSize);
@@ -382,6 +384,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         initGotoLine();
         initRuler();
         initStatusEncodingMenu();
+        initPrintDialog();
         if (typeof applyI18nToDOM === 'function') {
             applyI18nToDOM();
         }

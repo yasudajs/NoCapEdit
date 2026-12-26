@@ -260,6 +260,201 @@
         </div>
     </div>
 
+    <!-- 印刷設定＆プレビューモーダル -->
+    <div id="printDialog" class="dialog-overlay print-dialog-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="printDialogTitle">
+        <div class="dialog-box print-dialog-box">
+            <div class="print-dialog-header">
+                <div class="print-dialog-title-group">
+                    <h2 id="printDialogTitle" data-i18n="ui.dialog.print.title">印刷設定</h2>
+                    <span id="printTargetBadge" class="print-target-badge"></span>
+                </div>
+                <button type="button" id="printHeaderCloseBtn" class="icon-btn" title="閉じる (Esc)" data-i18n-title="ui.dialog.print.closeTitle">✕</button>
+            </div>
+
+            <div class="print-dialog-body">
+                <!-- 左側：印刷設定パネル -->
+                <div class="print-settings-panel">
+                    <!-- プリセット管理 -->
+                    <div class="print-section print-preset-section">
+                        <label for="printPresetSelect" class="print-section-label" data-i18n="ui.dialog.print.preset.label">プリセット:</label>
+                        <div class="print-preset-row">
+                            <select id="printPresetSelect" class="settings-select print-preset-select">
+                                <option value="" data-i18n="ui.dialog.print.preset.none">（プリセットを選択）</option>
+                            </select>
+                            <button type="button" id="printPresetSaveOpenBtn" class="btn-secondary print-small-btn" data-i18n="ui.dialog.print.preset.save">保存</button>
+                            <button type="button" id="printPresetDeleteBtn" class="btn-secondary print-small-btn" data-i18n="ui.dialog.print.preset.delete" disabled>削除</button>
+                        </div>
+                        <div id="printPresetSaveBar" class="print-preset-save-bar hidden">
+                            <input type="text" id="printPresetNameInput" class="print-input" autocomplete="off" spellcheck="false" placeholder="プリセット名を入力..." data-i18n-placeholder="ui.dialog.print.preset.namePlaceholder">
+                            <button type="button" id="printPresetSaveConfirmBtn" class="btn-primary print-small-btn" data-i18n="ui.dialog.print.preset.saveConfirm">保存</button>
+                            <button type="button" id="printPresetSaveCancelBtn" class="btn-secondary print-small-btn" data-i18n="ui.dialog.print.preset.saveCancel">キャンセル</button>
+                        </div>
+                    </div>
+
+                    <!-- フォント・行間 -->
+                    <div class="print-section">
+                        <div class="print-section-title" data-i18n="ui.dialog.print.font.section">フォント・行間</div>
+                        <div class="print-field">
+                            <label for="printFontFamily" data-i18n="ui.dialog.print.font.family">フォント:</label>
+                            <select id="printFontFamily" class="settings-select"></select>
+                        </div>
+                        <div class="print-grid-2">
+                            <div class="print-field">
+                                <label for="printFontSizePt" data-i18n="ui.dialog.print.font.sizePt">サイズ (pt):</label>
+                                <input type="number" id="printFontSizePt" class="print-input" min="6" max="72" step="0.5" value="10.5">
+                            </div>
+                            <div class="print-field">
+                                <label for="printLineHeight" data-i18n="ui.dialog.print.font.lineHeight">行間:</label>
+                                <input type="number" id="printLineHeight" class="print-input" min="1.0" max="3.0" step="0.1" value="1.5">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 行番号 -->
+                    <div class="print-section">
+                        <div class="print-section-title" data-i18n="ui.dialog.print.lineNumbers.section">行番号</div>
+                        <label class="print-checkbox-label">
+                            <input type="checkbox" id="printLineNumbers">
+                            <span data-i18n="ui.dialog.print.lineNumbers.enable">行番号を印刷する</span>
+                        </label>
+                        <div id="printLineNumberModeGroup" class="print-radio-group">
+                            <label class="print-radio-label">
+                                <input type="radio" name="printLineNumberMode" value="original" checked>
+                                <span data-i18n="ui.dialog.print.lineNumbers.modeOriginal">エディタの行番号で印刷</span>
+                            </label>
+                            <label class="print-radio-label">
+                                <input type="radio" name="printLineNumberMode" value="renumber">
+                                <span data-i18n="ui.dialog.print.lineNumbers.modeRenumber">1から新たに振り直す</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- 用紙・余白 -->
+                    <div class="print-section">
+                        <div class="print-section-title" data-i18n="ui.dialog.print.paper.section">用紙・余白</div>
+                        <div class="print-grid-2">
+                            <div class="print-field">
+                                <label for="printPaperSize" data-i18n="ui.dialog.print.paper.size">用紙サイズ:</label>
+                                <select id="printPaperSize" class="settings-select">
+                                    <option value="A4" data-i18n="ui.dialog.print.paper.sizes.A4">A4 (210 × 297 mm)</option>
+                                    <option value="A3" data-i18n="ui.dialog.print.paper.sizes.A3">A3 (297 × 420 mm)</option>
+                                    <option value="A5" data-i18n="ui.dialog.print.paper.sizes.A5">A5 (148 × 210 mm)</option>
+                                    <option value="B4-JIS" data-i18n="ui.dialog.print.paper.sizes.B4JIS">B4-JIS (257 × 364 mm)</option>
+                                    <option value="B5-JIS" data-i18n="ui.dialog.print.paper.sizes.B5JIS">B5-JIS (182 × 257 mm)</option>
+                                    <option value="B5-ISO" data-i18n="ui.dialog.print.paper.sizes.B5ISO">B5-ISO (176 × 250 mm)</option>
+                                    <option value="Letter" data-i18n="ui.dialog.print.paper.sizes.Letter">Letter (216 × 279 mm)</option>
+                                    <option value="Legal" data-i18n="ui.dialog.print.paper.sizes.Legal">Legal (216 × 356 mm)</option>
+                                </select>
+                            </div>
+                            <div class="print-field">
+                                <label for="printOrientation" data-i18n="ui.dialog.print.paper.orientation">用紙の向き:</label>
+                                <select id="printOrientation" class="settings-select">
+                                    <option value="portrait" data-i18n="ui.dialog.print.paper.portrait">縦</option>
+                                    <option value="landscape" data-i18n="ui.dialog.print.paper.landscape">横</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="print-margins-grid">
+                            <div class="print-field">
+                                <label for="printMarginTop" data-i18n="ui.dialog.print.paper.marginTop">上余白 (mm):</label>
+                                <input type="number" id="printMarginTop" class="print-input" min="0" max="50" step="1" value="20">
+                            </div>
+                            <div class="print-field">
+                                <label for="printMarginBottom" data-i18n="ui.dialog.print.paper.marginBottom">下余白 (mm):</label>
+                                <input type="number" id="printMarginBottom" class="print-input" min="0" max="50" step="1" value="20">
+                            </div>
+                            <div class="print-field">
+                                <label for="printMarginLeft" data-i18n="ui.dialog.print.paper.marginLeft">左余白 (mm):</label>
+                                <input type="number" id="printMarginLeft" class="print-input" min="0" max="50" step="1" value="20">
+                            </div>
+                            <div class="print-field">
+                                <label for="printMarginRight" data-i18n="ui.dialog.print.paper.marginRight">右余白 (mm):</label>
+                                <input type="number" id="printMarginRight" class="print-input" min="0" max="50" step="1" value="20">
+                            </div>
+                        </div>
+                        <small id="printMarginHint" class="print-hint hidden" data-i18n="ui.dialog.print.paper.marginMinHint">※ヘッダー／フッター入力時は上下余白の最小値が 12 mm になります</small>
+                    </div>
+
+                    <!-- ヘッダー・フッター -->
+                    <div class="print-section">
+                        <div class="print-section-title" data-i18n="ui.dialog.print.headerFooter.section">ヘッダー・フッター</div>
+                        <div class="print-hf-group">
+                            <span class="print-hf-label" data-i18n="ui.dialog.print.headerFooter.headerLabel">ヘッダー</span>
+                            <div class="print-hf-row">
+                                <div class="print-hf-cell">
+                                    <input type="text" id="printHeaderLeft" class="print-input" autocomplete="off" spellcheck="false" placeholder="左" data-i18n-placeholder="ui.dialog.print.headerFooter.leftPlaceholder">
+                                    <button type="button" class="print-macro-btn" data-target="printHeaderLeft" title="項目を挿入" data-i18n-title="ui.dialog.print.headerFooter.macroMenuTitle">▽</button>
+                                </div>
+                                <div class="print-hf-cell">
+                                    <input type="text" id="printHeaderCenter" class="print-input" autocomplete="off" spellcheck="false" placeholder="中央" data-i18n-placeholder="ui.dialog.print.headerFooter.centerPlaceholder">
+                                    <button type="button" class="print-macro-btn" data-target="printHeaderCenter" title="項目を挿入" data-i18n-title="ui.dialog.print.headerFooter.macroMenuTitle">▽</button>
+                                </div>
+                                <div class="print-hf-cell">
+                                    <input type="text" id="printHeaderRight" class="print-input" autocomplete="off" spellcheck="false" placeholder="右" data-i18n-placeholder="ui.dialog.print.headerFooter.rightPlaceholder">
+                                    <button type="button" class="print-macro-btn" data-target="printHeaderRight" title="項目を挿入" data-i18n-title="ui.dialog.print.headerFooter.macroMenuTitle">▽</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="print-hf-group">
+                            <span class="print-hf-label" data-i18n="ui.dialog.print.headerFooter.footerLabel">フッター</span>
+                            <div class="print-hf-row">
+                                <div class="print-hf-cell">
+                                    <input type="text" id="printFooterLeft" class="print-input" autocomplete="off" spellcheck="false" placeholder="左" data-i18n-placeholder="ui.dialog.print.headerFooter.leftPlaceholder">
+                                    <button type="button" class="print-macro-btn" data-target="printFooterLeft" title="項目を挿入" data-i18n-title="ui.dialog.print.headerFooter.macroMenuTitle">▽</button>
+                                </div>
+                                <div class="print-hf-cell">
+                                    <input type="text" id="printFooterCenter" class="print-input" autocomplete="off" spellcheck="false" placeholder="中央" data-i18n-placeholder="ui.dialog.print.headerFooter.centerPlaceholder">
+                                    <button type="button" class="print-macro-btn" data-target="printFooterCenter" title="項目を挿入" data-i18n-title="ui.dialog.print.headerFooter.macroMenuTitle">▽</button>
+                                </div>
+                                <div class="print-hf-cell">
+                                    <input type="text" id="printFooterRight" class="print-input" autocomplete="off" spellcheck="false" placeholder="右" data-i18n-placeholder="ui.dialog.print.headerFooter.rightPlaceholder">
+                                    <button type="button" class="print-macro-btn" data-target="printFooterRight" title="項目を挿入" data-i18n-title="ui.dialog.print.headerFooter.macroMenuTitle">▽</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 設定の記憶 -->
+                    <div class="print-section print-remember-section">
+                        <label class="print-checkbox-label">
+                            <input type="checkbox" id="printRememberSettings">
+                            <span data-i18n="ui.dialog.print.remember">設定を記憶する</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 右側：リアルタイムプレビューパネル -->
+                <div class="print-preview-panel">
+                    <div class="print-preview-toolbar">
+                        <span class="print-preview-title" data-i18n="ui.dialog.print.preview.title">プレビュー</span>
+                        <span id="printPreviewMeta" class="print-preview-meta"></span>
+                    </div>
+                    <div id="printPreviewPages" class="print-preview-pages"></div>
+                </div>
+            </div>
+
+            <div class="print-dialog-footer">
+                <button type="button" id="printApplyEditorBtn" class="btn-secondary" data-i18n="ui.dialog.print.actions.applyEditor">エディタ設定を反映</button>
+                <div class="print-dialog-footer-right">
+                    <button type="button" id="printCancelBtn" class="btn-secondary" data-i18n="ui.dialog.print.actions.close">閉じる</button>
+                    <button type="button" id="printExecuteBtn" class="btn-primary" data-i18n="ui.dialog.print.actions.print">印刷...</button>
+                </div>
+            </div>
+
+            <!-- マクロ挿入ドロップダウンメニュー -->
+            <div id="printMacroMenu" class="print-macro-menu hidden" role="menu">
+                <button type="button" class="print-macro-item" data-macro="&f" data-i18n="ui.dialog.print.headerFooter.macros.fileName">&amp;f  ファイル名</button>
+                <button type="button" class="print-macro-item" data-macro="&n" data-i18n="ui.dialog.print.headerFooter.macros.filePath">&amp;n  パス名</button>
+                <div class="print-macro-sep"></div>
+                <button type="button" class="print-macro-item" data-macro="&p" data-i18n="ui.dialog.print.headerFooter.macros.page">&amp;p  ページ</button>
+                <button type="button" class="print-macro-item" data-macro="&a" data-i18n="ui.dialog.print.headerFooter.macros.totalPages">&amp;a  全ページ</button>
+                <div class="print-macro-sep"></div>
+                <button type="button" class="print-macro-item" data-macro="&d" data-i18n="ui.dialog.print.headerFooter.macros.date">&amp;d  日付</button>
+                <button type="button" class="print-macro-item" data-macro="&t" data-i18n="ui.dialog.print.headerFooter.macros.time">&amp;t  時刻</button>
+            </div>
+        </div>
+    </div>
+
     <!-- 保存失敗ダイアログ -->
     <div id="errorDialog" class="dialog-overlay hidden">
         <div class="dialog-box">
@@ -309,6 +504,9 @@
         </div>
         <div id="fontPickerList" class="font-picker-list" role="listbox"></div>
     </div>
+
+    <!-- 印刷専用出力コンテナ -->
+    <div id="printSheetContainer" class="print-sheet-container" aria-hidden="true"></div>
 
     <script type="module" src="js/main.js"></script>
 </body>

@@ -7,6 +7,7 @@ mod settings;
 use settings::{AppSettings, APP_DIR_NAME};
 mod commands;
 mod cli;
+mod print_presets;
 mod save_dialog;
 mod theme;
 use tauri::Manager;
@@ -81,7 +82,11 @@ fn main() {
             commands::is_debug,
             commands::show_save_dialog,
             commands::count_organizable_files,
-            commands::organize_existing_files
+            commands::organize_existing_files,
+            commands::list_print_presets,
+            commands::load_print_preset,
+            commands::save_print_preset,
+            commands::delete_print_preset
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

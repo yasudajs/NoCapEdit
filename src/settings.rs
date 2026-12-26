@@ -54,6 +54,166 @@ pub struct AppSettings {
     pub default_encoding: String,
     #[serde(default = "default_eol")]
     pub default_eol: String,
+    #[serde(default)]
+    pub print_settings: PrintSettings,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+pub struct PrintSettings {
+    #[serde(default)]
+    pub remember: bool,
+    #[serde(default = "default_font_family")]
+    pub font_family: String,
+    #[serde(default = "default_print_font_size_pt")]
+    pub font_size_pt: f32,
+    #[serde(default = "default_line_height")]
+    pub line_height: f32,
+    #[serde(default)]
+    pub line_numbers: bool,
+    #[serde(default = "default_selection_line_number_mode")]
+    pub selection_line_number_mode: String,
+    #[serde(default = "default_paper_size")]
+    pub paper_size: String,
+    #[serde(default = "default_orientation")]
+    pub orientation: String,
+    #[serde(default = "default_margin_mm")]
+    pub margin_top_mm: u32,
+    #[serde(default = "default_margin_mm")]
+    pub margin_bottom_mm: u32,
+    #[serde(default = "default_margin_mm")]
+    pub margin_left_mm: u32,
+    #[serde(default = "default_margin_mm")]
+    pub margin_right_mm: u32,
+    #[serde(default)]
+    pub header_left: String,
+    #[serde(default)]
+    pub header_center: String,
+    #[serde(default)]
+    pub header_right: String,
+    #[serde(default)]
+    pub footer_left: String,
+    #[serde(default)]
+    pub footer_center: String,
+    #[serde(default)]
+    pub footer_right: String,
+}
+
+fn default_print_font_size_pt() -> f32 {
+    10.5
+}
+
+fn default_selection_line_number_mode() -> String {
+    "original".to_string()
+}
+
+fn default_paper_size() -> String {
+    "A4".to_string()
+}
+
+fn default_orientation() -> String {
+    "portrait".to_string()
+}
+
+fn default_margin_mm() -> u32 {
+    20
+}
+
+impl Default for PrintSettings {
+    fn default() -> Self {
+        Self {
+            remember: false,
+            font_family: default_font_family(),
+            font_size_pt: default_print_font_size_pt(),
+            line_height: default_line_height(),
+            line_numbers: false,
+            selection_line_number_mode: default_selection_line_number_mode(),
+            paper_size: default_paper_size(),
+            orientation: default_orientation(),
+            margin_top_mm: default_margin_mm(),
+            margin_bottom_mm: default_margin_mm(),
+            margin_left_mm: default_margin_mm(),
+            margin_right_mm: default_margin_mm(),
+            header_left: String::new(),
+            header_center: String::new(),
+            header_right: String::new(),
+            footer_left: String::new(),
+            footer_center: String::new(),
+            footer_right: String::new(),
+        }
+    }
+}
+
+pub fn sanitize_print_font_size_pt(val: f32) -> f32 {
+    if val.is_finite() {
+        val.clamp(6.0, 72.0)
+    } else {
+        default_print_font_size_pt()
+    }
+}
+
+pub fn sanitize_print_line_height(val: f32) -> f32 {
+    if val.is_finite() {
+        val.clamp(1.0, 3.0)
+    } else {
+        default_line_height()
+    }
+}
+
+pub fn sanitize_selection_line_number_mode(mode: &str) -> String {
+    match mode {
+        "original" | "renumber" => mode.to_string(),
+        _ => default_selection_line_number_mode(),
+    }
+}
+
+pub fn sanitize_paper_size(size: &str) -> String {
+    match size {
+        "A4" | "A3" | "A5" | "B4-JIS" | "B5-JIS" | "B5-ISO" | "Letter" | "Legal" => {
+            size.to_string()
+        }
+        _ => default_paper_size(),
+    }
+}
+
+pub fn sanitize_orientation(orientation: &str) -> String {
+    match orientation {
+        "portrait" | "landscape" => orientation.to_string(),
+        _ => default_orientation(),
+    }
+}
+
+pub fn has_any_margin_text(left: &str, center: &str, right: &str) -> bool {
+    !left.trim().is_empty() || !center.trim().is_empty() || !right.trim().is_empty()
+}
+
+impl PrintSettings {
+    pub fn sanitize(&mut self) {
+        if self.font_family.trim().is_empty() {
+            self.font_family = default_font_family();
+        }
+        self.font_size_pt = sanitize_print_font_size_pt(self.font_size_pt);
+        self.line_height = sanitize_print_line_height(self.line_height);
+        self.selection_line_number_mode =
+            sanitize_selection_line_number_mode(&self.selection_line_number_mode);
+        self.paper_size = sanitize_paper_size(&self.paper_size);
+        self.orientation = sanitize_orientation(&self.orientation);
+
+        let top_min = if has_any_margin_text(&self.header_left, &self.header_center, &self.header_right) {
+            12
+        } else {
+            0
+        };
+        let bottom_min = if has_any_margin_text(&self.footer_left, &self.footer_center, &self.footer_right) {
+            12
+        } else {
+            0
+        };
+
+        self.margin_top_mm = self.margin_top_mm.clamp(top_min, 50);
+        self.margin_bottom_mm = self.margin_bottom_mm.clamp(bottom_min, 50);
+        self.margin_left_mm = self.margin_left_mm.clamp(0, 50);
+        self.margin_right_mm = self.margin_right_mm.clamp(0, 50);
+    }
 }
 
 fn default_theme() -> String {
@@ -160,6 +320,7 @@ pub struct SettingsResponse {
     pub file_organization: bool,
     pub default_encoding: String,
     pub default_eol: String,
+    pub print_settings: PrintSettings,
     pub is_first_launch: bool,
     pub home_folder_exists: bool,
     pub app_version: String,
@@ -194,6 +355,7 @@ impl AppSettings {
         };
         settings.default_encoding = sanitize_encoding(&settings.default_encoding);
         settings.default_eol = sanitize_eol(&settings.default_eol);
+        settings.print_settings.sanitize();
 
         settings
     }
@@ -241,6 +403,7 @@ impl Default for AppSettings {
             file_organization: DEFAULT_FILE_ORGANIZATION,
             default_encoding: default_encoding(),
             default_eol: default_eol(),
+            print_settings: PrintSettings::default(),
         }
     }
 }
@@ -446,5 +609,64 @@ mod tests {
         assert_eq!(sanitize_encoding("UNKNOWN"), "UTF-8");
         assert_eq!(sanitize_eol("CR"), "CR");
         assert_eq!(sanitize_eol("UNKNOWN"), "CRLF");
+    }
+
+    #[test]
+    fn test_print_settings_default_and_deserialize() {
+        let s = AppSettings::default();
+        assert_eq!(s.print_settings.remember, false);
+        assert_eq!(s.print_settings.paper_size, "A4");
+        assert_eq!(s.print_settings.margin_top_mm, 20);
+
+        // 旧 config.json（print_settings キー欠落）でも安全にデフォルトへフォールバック
+        let json_missing = r#"{"home_folder":"C:\\temp"}"#;
+        let parsed: AppSettings = serde_json::from_str(json_missing).unwrap();
+        assert_eq!(parsed.print_settings, PrintSettings::default());
+    }
+
+    #[test]
+    fn test_print_settings_sanitize_and_margin_limits() {
+        let mut p = PrintSettings {
+            remember: true,
+            font_family: "   ".to_string(),
+            font_size_pt: 2.0,
+            line_height: 9.0,
+            line_numbers: true,
+            selection_line_number_mode: "invalid".to_string(),
+            paper_size: "B99".to_string(),
+            orientation: "diagonal".to_string(),
+            margin_top_mm: 3,
+            margin_bottom_mm: 5,
+            margin_left_mm: 100,
+            margin_right_mm: 0,
+            header_left: "&f".to_string(),
+            header_center: "".to_string(),
+            header_right: "".to_string(),
+            footer_left: "".to_string(),
+            footer_center: "&p/&a".to_string(),
+            footer_right: "".to_string(),
+        };
+
+        p.sanitize();
+        assert_eq!(p.font_family, "default");
+        assert_eq!(p.font_size_pt, 6.0);
+        assert_eq!(p.line_height, 3.0);
+        assert_eq!(p.selection_line_number_mode, "original");
+        assert_eq!(p.paper_size, "A4");
+        assert_eq!(p.orientation, "portrait");
+        // ヘッダー・フッター入力があるため上下余白の最小値は 12mm
+        assert_eq!(p.margin_top_mm, 12);
+        assert_eq!(p.margin_bottom_mm, 12);
+        assert_eq!(p.margin_left_mm, 50);
+        assert_eq!(p.margin_right_mm, 0);
+
+        // ヘッダー・フッターが空なら 0mm まで許可される
+        p.header_left.clear();
+        p.footer_center.clear();
+        p.margin_top_mm = 0;
+        p.margin_bottom_mm = 0;
+        p.sanitize();
+        assert_eq!(p.margin_top_mm, 0);
+        assert_eq!(p.margin_bottom_mm, 0);
     }
 }
