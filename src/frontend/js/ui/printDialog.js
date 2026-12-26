@@ -66,6 +66,8 @@ function cachePrintElements() {
         previewMeta: document.getElementById('printPreviewMeta'),
         previewPages: document.getElementById('printPreviewPages'),
         applyEditorBtn: document.getElementById('printApplyEditorBtn'),
+        resetPaperBtn: document.getElementById('printResetPaperBtn'),
+        clearHeaderFooterBtn: document.getElementById('printClearHeaderFooterBtn'),
         cancelBtn: document.getElementById('printCancelBtn'),
         executeBtn: document.getElementById('printExecuteBtn'),
         macroMenu: document.getElementById('printMacroMenu'),
@@ -1075,6 +1077,30 @@ export function initPrintDialog() {
             font_size_pt: editorCfg.font_size_pt,
             line_height: editorCfg.line_height,
             line_numbers: editorCfg.line_numbers,
+        });
+    });
+
+    ui.resetPaperBtn?.addEventListener('click', () => {
+        applyConfigToForm({
+            ...currentPrintConfig,
+            paper_size: 'A4',
+            orientation: 'portrait',
+            margin_top_mm: 20,
+            margin_bottom_mm: 20,
+            margin_left_mm: 20,
+            margin_right_mm: 20,
+        });
+    });
+
+    ui.clearHeaderFooterBtn?.addEventListener('click', () => {
+        applyConfigToForm({
+            ...currentPrintConfig,
+            header_left: '',
+            header_center: '',
+            header_right: '',
+            footer_left: '',
+            footer_center: '',
+            footer_right: '',
         });
     });
 

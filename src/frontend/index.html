@@ -291,9 +291,12 @@
                         </div>
                     </div>
 
-                    <!-- フォント・行間 -->
+                    <!-- フォント・行間・行番号 -->
                     <div class="print-section">
-                        <div class="print-section-title" data-i18n="ui.dialog.print.font.section">フォント・行間</div>
+                        <div class="print-section-header">
+                            <div class="print-section-title" data-i18n="ui.dialog.print.font.section">フォント・行間・行番号</div>
+                            <button type="button" id="printApplyEditorBtn" class="btn-secondary print-small-btn" data-i18n="ui.dialog.print.actions.applyEditor">エディタ設定を反映</button>
+                        </div>
                         <div class="print-field">
                             <label for="printFontFamily" data-i18n="ui.dialog.print.font.family">フォント:</label>
                             <select id="printFontFamily" class="settings-select"></select>
@@ -308,11 +311,6 @@
                                 <input type="number" id="printLineHeight" class="print-input" min="1.0" max="3.0" step="0.1" value="1.5">
                             </div>
                         </div>
-                    </div>
-
-                    <!-- 行番号 -->
-                    <div class="print-section">
-                        <div class="print-section-title" data-i18n="ui.dialog.print.lineNumbers.section">行番号</div>
                         <label class="print-checkbox-label">
                             <input type="checkbox" id="printLineNumbers">
                             <span data-i18n="ui.dialog.print.lineNumbers.enable">行番号を印刷する</span>
@@ -331,7 +329,10 @@
 
                     <!-- 用紙・余白 -->
                     <div class="print-section">
-                        <div class="print-section-title" data-i18n="ui.dialog.print.paper.section">用紙・余白</div>
+                        <div class="print-section-header">
+                            <div class="print-section-title" data-i18n="ui.dialog.print.paper.section">用紙・余白</div>
+                            <button type="button" id="printResetPaperBtn" class="btn-secondary print-small-btn" data-i18n="ui.dialog.print.paper.reset">初期値に戻す</button>
+                        </div>
                         <div class="print-grid-2">
                             <div class="print-field">
                                 <label for="printPaperSize" data-i18n="ui.dialog.print.paper.size">用紙サイズ:</label>
@@ -377,7 +378,10 @@
 
                     <!-- ヘッダー・フッター -->
                     <div class="print-section">
-                        <div class="print-section-title" data-i18n="ui.dialog.print.headerFooter.section">ヘッダー・フッター</div>
+                        <div class="print-section-header">
+                            <div class="print-section-title" data-i18n="ui.dialog.print.headerFooter.section">ヘッダー・フッター</div>
+                            <button type="button" id="printClearHeaderFooterBtn" class="btn-secondary print-small-btn" data-i18n="ui.dialog.print.headerFooter.clearAll">オールクリア</button>
+                        </div>
                         <div class="print-hf-group">
                             <span class="print-hf-label" data-i18n="ui.dialog.print.headerFooter.headerLabel">ヘッダー</span>
                             <div class="print-hf-row">
@@ -434,7 +438,6 @@
             </div>
 
             <div class="print-dialog-footer">
-                <button type="button" id="printApplyEditorBtn" class="btn-secondary" data-i18n="ui.dialog.print.actions.applyEditor">エディタ設定を反映</button>
                 <div class="print-dialog-footer-right">
                     <button type="button" id="printCancelBtn" class="btn-secondary" data-i18n="ui.dialog.print.actions.close">閉じる</button>
                     <button type="button" id="printExecuteBtn" class="btn-primary" data-i18n="ui.dialog.print.actions.print">印刷...</button>

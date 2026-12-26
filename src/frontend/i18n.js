@@ -431,7 +431,7 @@ const DICT = {
                         }
                     },
                     font: {
-                        section: "フォント・行間",
+                        section: "フォント・行間・行番号",
                         family: "フォント:",
                         defaultOption: "デフォルト (等幅フォント)",
                         sizePt: "サイズ (pt):",
@@ -445,6 +445,7 @@ const DICT = {
                     },
                     paper: {
                         section: "用紙・余白",
+                        reset: "初期値に戻す",
                         size: "用紙サイズ:",
                         sizes: {
                             A4: "A4 (210 × 297 mm)",
@@ -467,6 +468,7 @@ const DICT = {
                     },
                     headerFooter: {
                         section: "ヘッダー・フッター",
+                        clearAll: "オールクリア",
                         headerLabel: "ヘッダー",
                         footerLabel: "フッター",
                         leftPlaceholder: "左",
