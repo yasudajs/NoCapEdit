@@ -4,13 +4,17 @@ import { switchTabByOffset, createNewTab, closeTab } from './tabs.js';
 import { toggleSettingsDialog } from './settings.js';
 import { openFind, openReplace, closeFind, isFindWidgetOpen } from './findReplace.js';
 import { toggleGoto, closeGoto, isGotoOpen } from './gotoLine.js';
-import { appState } from '../state.js';
+import { openPrintDialog, closePrintDialog, isPrintDialogOpen, isMacroMenuOpen, closeMacroMenu } from './printDialog.js';
+import { appState, elements } from '../state.js';
 import { appWindow } from '../core/tauri.js';
 import { t } from '../../i18n.js';
 
 export function setupKeyboardShortcuts() {
     // Ctrl + マウスホイールでフォントサイズ拡大縮小、Ctrl + Shift + マウスホイールで行間調整
     window.addEventListener('wheel', (e) => {
+        if (isPrintDialogOpen()) {
+            return;
+        }
         if (e.ctrlKey) {
             e.preventDefault();
             if (e.shiftKey) {
@@ -33,6 +37,29 @@ export function setupKeyboardShortcuts() {
     window.addEventListener('keydown', async (e) => {
         // IME入力・変換中はショートカットを処理しない
         if (e.isComposing) {
+            return;
+        }
+
+        // 印刷ダイアログ表示中はエディタ側のショートカットをすべてブロック
+        if (isPrintDialogOpen()) {
+            const hasSubDialog =
+                (elements.alertDialog && !elements.alertDialog.classList.contains('hidden')) ||
+                (elements.confirmDialog && !elements.confirmDialog.classList.contains('hidden'));
+            if (hasSubDialog) {
+                return;
+            }
+            if (e.key === 'Escape' || e.code === 'Escape') {
+                e.preventDefault();
+                if (isMacroMenuOpen()) {
+                    closeMacroMenu();
+                } else {
+                    closePrintDialog('escape-key');
+                }
+                return;
+            }
+            if (e.ctrlKey && (e.key === 'p' || e.key === 'P' || e.code === 'KeyP' || e.key === 'r' || e.key === 'R' || e.code === 'KeyR')) {
+                e.preventDefault();
+            }
             return;
         }
 
@@ -134,9 +161,12 @@ export function setupKeyboardShortcuts() {
                 e.preventDefault();
                 return;
             }
-            // Ctrl + P による印刷を禁止
-            if (e.key === 'p' || e.key === 'P' || e.code === 'KeyP') {
+            // Ctrl + P で印刷ダイアログを起動
+            if ((e.key === 'p' || e.key === 'P' || e.code === 'KeyP') && !e.shiftKey && !e.altKey) {
                 e.preventDefault();
+                if (!e.repeat) {
+                    openPrintDialog();
+                }
                 return;
             }
 

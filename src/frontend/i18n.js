@@ -219,6 +219,7 @@ const DICT = {
                 multiCursorClick: "マルチカーソル追加 / トグル",
                 clearMultiSelection: "複数カーソル・矩形選択の解除",
                 openFile: "ファイルを開く",
+                print: "印刷",
                 save: "手動保存",
                 saveAs: "名前をつけて保存",
                 newTab: "新規タブ追加",
@@ -400,6 +401,101 @@ const DICT = {
                     title: "確認",
                     ok: "OK",
                     cancel: "キャンセル"
+                },
+                print: {
+                    title: "印刷設定",
+                    closeTitle: "閉じる (Esc)",
+                    targetFull: "印刷対象：全文（{lines}行）",
+                    targetSelection: "印刷対象：選択範囲（{lines}行）",
+                    emptyNotice: "印刷するテキストがありません",
+                    preset: {
+                        label: "プリセット:",
+                        none: "（プリセットを選択 / 新規作成）",
+                        create: "作成",
+                        save: "保存",
+                        delete: "削除",
+                        namePlaceholder: "プリセット名を入力...",
+                        saveConfirm: "保存",
+                        saveCancel: "キャンセル",
+                        overwriteConfirmTitle: "プリセットの上書き確認",
+                        overwriteConfirmMsg: "プリセット「{name}」は既に存在します。上書きしますか？",
+                        deleteConfirmTitle: "プリセットの削除確認",
+                        deleteConfirmMsg: "プリセット「{name}」を削除しますか？",
+                        error: {
+                            invalidName: "プリセット名に使用できない文字が含まれているか、名前が無効です。",
+                            notFound: "指定されたプリセットが見つかりません。",
+                            corrupted: "プリセットファイルが破損しているため読み込めません。",
+                            saveFailed: "プリセットの保存に失敗しました: {error}",
+                            deleteFailed: "プリセットの削除に失敗しました: {error}",
+                            loadFailed: "プリセットの読み込みに失敗しました: {error}"
+                        }
+                    },
+                    font: {
+                        section: "フォント・行間・行番号",
+                        family: "フォント:",
+                        defaultOption: "デフォルト (等幅フォント)",
+                        sizePt: "サイズ (pt):",
+                        lineHeight: "行間:"
+                    },
+                    lineNumbers: {
+                        section: "行番号",
+                        enable: "行番号を印刷する",
+                        modeOriginal: "エディタの行番号で印刷",
+                        modeRenumber: "1から新たに振り直す"
+                    },
+                    paper: {
+                        section: "用紙・余白",
+                        reset: "初期値に戻す",
+                        size: "用紙サイズ:",
+                        sizes: {
+                            A4: "A4 (210 × 297 mm)",
+                            A3: "A3 (297 × 420 mm)",
+                            A5: "A5 (148 × 210 mm)",
+                            B4JIS: "B4-JIS (257 × 364 mm)",
+                            B5JIS: "B5-JIS (182 × 257 mm)",
+                            B5ISO: "B5-ISO (176 × 250 mm)",
+                            Letter: "Letter (216 × 279 mm)",
+                            Legal: "Legal (216 × 356 mm)"
+                        },
+                        orientation: "用紙の向き:",
+                        portrait: "縦",
+                        landscape: "横",
+                        marginTop: "上余白 (mm):",
+                        marginBottom: "下余白 (mm):",
+                        marginLeft: "左余白 (mm):",
+                        marginRight: "右余白 (mm):",
+                        marginMinHint: "※ヘッダー／フッター入力時は上下左右余白の最小値が 12 mm になります"
+                    },
+                    headerFooter: {
+                        section: "ヘッダー・フッター",
+                        clearAll: "オールクリア",
+                        headerLabel: "ヘッダー",
+                        footerLabel: "フッター",
+                        leftPlaceholder: "左",
+                        centerPlaceholder: "中央",
+                        rightPlaceholder: "右",
+                        macroMenuTitle: "項目を挿入",
+                        macros: {
+                            fileName: "&f  ファイル名",
+                            filePath: "&n  パス名",
+                            page: "&p  ページ",
+                            totalPages: "&a  全ページ",
+                            pageOfTotal: "&p / &a  ページ / 全ページ",
+                            date: "&d  日付",
+                            time: "&t  時刻"
+                        }
+                    },
+                    remember: "設定を記憶する",
+                    preview: {
+                        title: "プレビュー",
+                        meta: "{pages} ページ [{paper} / {orientation}]",
+                        truncatedNotice: "※ プレビューは先頭 {max} ページまで表示しています（実際の印刷では全 {total} ページ出力されます）"
+                    },
+                    actions: {
+                        applyEditor: "エディタ設定を反映",
+                        close: "閉じる",
+                        print: "印刷..."
+                    }
                 }
             }
         }
