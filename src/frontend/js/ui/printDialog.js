@@ -139,12 +139,20 @@ function populateFontSelect(selectedFamily) {
     ui.fontFamily.value = resolveAvailableFontFamily(selectedFamily);
 }
 
+function getCurrentTabLineNumbers() {
+    const tab = appState.tabs?.find(tb => tb.id === appState.currentTab);
+    if (tab && tab.lineNumbers !== undefined) {
+        return !!tab.lineNumbers;
+    }
+    return !!appState.lineNumbers;
+}
+
 function getEditorDefaultPrintConfig() {
     return {
         font_family: resolveAvailableFontFamily(appState.fontFamily || 'default'),
         font_size_pt: clampNumber(appState.fontSize || 20, 6, 72, 20),
         line_height: clampNumber(appState.lineHeight || 1.5, 1.0, 3.0, 1.5),
-        line_numbers: !!appState.lineNumbers,
+        line_numbers: getCurrentTabLineNumbers(),
         selection_line_number_mode: 'original',
         paper_size: 'A4',
         orientation: 'portrait',
