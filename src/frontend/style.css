@@ -1668,7 +1668,10 @@ body.ruler-marker-dragging * {
 
 .print-settings-panel .settings-select {
     width: 100%;
-    padding: 5px 8px;
+    max-width: none;
+    height: 29px;
+    margin: 0;
+    padding: 4px 8px;
     font-size: 12px;
 }
 
