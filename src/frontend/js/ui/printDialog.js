@@ -639,20 +639,29 @@ async function refreshPresetList(selectedName = '') {
             }
         }
         ui.presetSelect.value = (selectedName && names.includes(selectedName)) ? selectedName : '';
-        if (ui.presetDeleteBtn) {
-            ui.presetDeleteBtn.disabled = !ui.presetSelect.value;
-        }
+        updatePresetActionButtons();
     } catch (error) {
         console.error('Failed to list print presets:', error);
     }
 }
 
+function updatePresetActionButtons() {
+    const hasSelected = !!(ui.presetSelect && ui.presetSelect.value);
+    if (ui.presetSaveOpenBtn) {
+        ui.presetSaveOpenBtn.textContent = hasSelected
+            ? t('ui.dialog.print.preset.save')
+            : t('ui.dialog.print.preset.create');
+    }
+    if (ui.presetDeleteBtn) {
+        ui.presetDeleteBtn.disabled = !hasSelected;
+    }
+}
+
 function openPresetSaveBar() {
     if (!ui.presetSaveBar || !ui.presetNameInput) return;
-    ui.presetNameInput.value = ui.presetSelect?.value || '';
+    ui.presetNameInput.value = '';
     ui.presetSaveBar.classList.remove('hidden');
     ui.presetNameInput.focus();
-    ui.presetNameInput.select();
 }
 
 function closePresetSaveBar() {
@@ -660,17 +669,19 @@ function closePresetSaveBar() {
     ui.presetSaveBar.classList.add('hidden');
 }
 
-async function handlePresetSaveConfirm() {
-    if (!ensureTauriApi() || !appState.homeFolder || !ui.presetNameInput) return;
-    const rawName = ui.presetNameInput.value.trim();
-    if (!rawName) {
-        await showAlertDialog(t('ui.dialog.print.preset.error.invalidName'));
-        return;
-    }
-
+async function savePresetWithName(rawName, checkExisting) {
+    if (!ensureTauriApi() || !appState.homeFolder) return;
     try {
-        const existing = await invoke('list_print_presets', { homeFolder: appState.homeFolder });
-        if (Array.isArray(existing) && existing.includes(rawName)) {
+        if (checkExisting) {
+            const existing = await invoke('list_print_presets', { homeFolder: appState.homeFolder });
+            if (Array.isArray(existing) && existing.includes(rawName)) {
+                const ok = await showConfirmDialog(
+                    t('ui.dialog.print.preset.overwriteConfirmMsg', { name: rawName }),
+                    { title: t('ui.dialog.print.preset.overwriteConfirmTitle') }
+                );
+                if (!ok) return;
+            }
+        } else {
             const ok = await showConfirmDialog(
                 t('ui.dialog.print.preset.overwriteConfirmMsg', { name: rawName }),
                 { title: t('ui.dialog.print.preset.overwriteConfirmTitle') }
@@ -695,12 +706,30 @@ async function handlePresetSaveConfirm() {
     }
 }
 
+async function handlePresetPrimaryAction() {
+    const selectedName = ui.presetSelect?.value || '';
+    if (selectedName) {
+        await savePresetWithName(selectedName, false);
+    } else {
+        openPresetSaveBar();
+    }
+}
+
+async function handlePresetSaveConfirm() {
+    if (!ui.presetNameInput) return;
+    const rawName = ui.presetNameInput.value.trim();
+    if (!rawName) {
+        await showAlertDialog(t('ui.dialog.print.preset.error.invalidName'));
+        return;
+    }
+    await savePresetWithName(rawName, true);
+}
+
 async function handlePresetSelectChange() {
     if (!ui.presetSelect || !ensureTauriApi() || !appState.homeFolder) return;
     const name = ui.presetSelect.value;
-    if (ui.presetDeleteBtn) {
-        ui.presetDeleteBtn.disabled = !name;
-    }
+    closePresetSaveBar();
+    updatePresetActionButtons();
     if (!name) return;
 
     try {
@@ -1052,7 +1081,7 @@ export function initPrintDialog() {
     ui.executeBtn?.addEventListener('click', executePrint);
 
     ui.presetSelect?.addEventListener('change', handlePresetSelectChange);
-    ui.presetSaveOpenBtn?.addEventListener('click', openPresetSaveBar);
+    ui.presetSaveOpenBtn?.addEventListener('click', handlePresetPrimaryAction);
     ui.presetSaveCancelBtn?.addEventListener('click', closePresetSaveBar);
     ui.presetSaveConfirmBtn?.addEventListener('click', handlePresetSaveConfirm);
     ui.presetDeleteBtn?.addEventListener('click', handlePresetDelete);

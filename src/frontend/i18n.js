@@ -411,6 +411,7 @@ const DICT = {
                     preset: {
                         label: "プリセット:",
                         none: "（プリセットを選択）",
+                        create: "作成",
                         save: "保存",
                         delete: "削除",
                         namePlaceholder: "プリセット名を入力...",
