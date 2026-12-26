@@ -360,8 +360,18 @@ function escapeCssString(str) {
         .replace(/\r|\n/g, ' ');
 }
 
+function buildCssPageSizeValue(paperSize, orientation) {
+    const orient = orientation === 'landscape' ? 'landscape' : 'portrait';
+    const standardSizes = ['A4', 'A3', 'A5', 'Letter', 'Legal'];
+    if (standardSizes.includes(paperSize)) {
+        return `${paperSize.toLowerCase()} ${orient}`;
+    }
+    const dims = getPaperDimensionsMm(paperSize, orient);
+    return `${dims.width}mm ${dims.height}mm`;
+}
+
 function buildCssContentExpression(template, payload) {
-    if (!template || template.trim() === '') return 'none';
+    if (!template || template.trim() === '') return '""';
     const dateStr = lastPrintDate.toLocaleDateString();
     const timeStr = lastPrintDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -792,12 +802,12 @@ async function executePrint() {
     cleanupPrintArtifacts();
     lastPrintDate = new Date();
 
-    const dims = getPaperDimensionsMm(cfg.paper_size, cfg.orientation);
+    const pageSizeCss = buildCssPageSizeValue(cfg.paper_size, cfg.orientation);
     const styleEl = document.createElement('style');
     styleEl.id = 'dynamicPrintPageStyle';
     styleEl.textContent = `
         @page {
-            size: ${dims.width}mm ${dims.height}mm;
+            size: ${pageSizeCss};
             margin: ${cfg.margin_top_mm}mm ${cfg.margin_right_mm}mm ${cfg.margin_bottom_mm}mm ${cfg.margin_left_mm}mm;
             @top-left {
                 content: ${buildCssContentExpression(cfg.header_left, currentPayload)};
@@ -873,7 +883,11 @@ async function executePrint() {
     };
     window.addEventListener('afterprint', onAfterPrint);
 
-    window.print();
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            window.print();
+        });
+    });
 }
 
 export async function openPrintDialog() {
