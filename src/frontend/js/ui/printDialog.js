@@ -27,6 +27,7 @@ let previewTimer = null;
 let activeMacroTargetId = null;
 let currentPrintConfig = null;
 let lastPrintDate = new Date();
+let savedDocumentTitle = null;
 
 // DOM 要素参照
 let ui = {};
@@ -779,11 +780,21 @@ function insertMacroIntoTarget(macro) {
     schedulePreviewRender();
 }
 
+function getPrintDocumentTitle(fileName) {
+    const name = (fileName || '').trim();
+    const lastDot = name.lastIndexOf('.');
+    return lastDot > 0 ? name.slice(0, lastDot) : (name || document.title);
+}
+
 function cleanupPrintArtifacts() {
     const oldStyle = document.getElementById('dynamicPrintPageStyle');
     if (oldStyle) oldStyle.remove();
     if (ui.sheetContainer) {
         ui.sheetContainer.innerHTML = '';
+    }
+    if (savedDocumentTitle !== null) {
+        document.title = savedDocumentTitle;
+        savedDocumentTitle = null;
     }
 }
 
@@ -800,6 +811,8 @@ async function executePrint() {
     await saveApplicationSettings();
 
     cleanupPrintArtifacts();
+    savedDocumentTitle = document.title;
+    document.title = getPrintDocumentTitle(currentPayload.fileName);
     lastPrintDate = new Date();
 
     const pageSizeCss = buildCssPageSizeValue(cfg.paper_size, cfg.orientation);
