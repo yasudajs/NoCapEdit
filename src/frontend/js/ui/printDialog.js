@@ -2,7 +2,7 @@ import { t } from '../../i18n.js';
 import { appState, elements, DEFAULT_MONOSPACE_FONTS } from '../state.js';
 import { invoke, ensureTauriApi } from '../core/tauri.js';
 import { saveApplicationSettings } from '../core/settingsManager.js';
-import { getEditorState } from './codemirror.js';
+import { getEditorState, focusEditor } from './codemirror.js';
 import { loadSystemFonts } from './theme.js';
 import { showAlertDialog, showConfirmDialog } from './dialogs.js';
 import { updateStatus } from './tabs.js';
@@ -870,6 +870,7 @@ async function executePrint() {
     const onAfterPrint = () => {
         window.removeEventListener('afterprint', onAfterPrint);
         cleanupPrintArtifacts();
+        closePrintDialog('after-print');
     };
     window.addEventListener('afterprint', onAfterPrint);
 
@@ -931,6 +932,7 @@ export function closePrintDialog(reason = 'unknown') {
         ui.dialog.classList.add('hidden');
     }
     currentPayload = null;
+    focusEditor();
 }
 
 export function isPrintDialogOpen() {
