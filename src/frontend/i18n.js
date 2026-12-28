@@ -433,7 +433,7 @@ const DICT = {
                     font: {
                         section: "フォント・行間・行番号",
                         family: "フォント:",
-                        defaultOption: "デフォルト (等幅フォント)",
+                        defaultOption: "デフォルト (Monospace)",
                         sizePt: "サイズ (pt):",
                         lineHeight: "行間:"
                     },
