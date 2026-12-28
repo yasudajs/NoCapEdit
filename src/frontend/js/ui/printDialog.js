@@ -6,6 +6,7 @@ import { getEditorState, focusEditor } from './codemirror.js';
 import { loadSystemFonts } from './theme.js';
 import { showAlertDialog, showConfirmDialog } from './dialogs.js';
 import { updateStatus } from './tabs.js';
+import { registerFontPickerTrigger, updateFontTriggerLabel, closeFontPicker } from './fontPicker.js';
 
 const PAPER_DIMENSIONS_MM = {
     'A4': { width: 210, height: 297 },
@@ -44,7 +45,9 @@ function cachePrintElements() {
         presetNameInput: document.getElementById('printPresetNameInput'),
         presetSaveConfirmBtn: document.getElementById('printPresetSaveConfirmBtn'),
         presetSaveCancelBtn: document.getElementById('printPresetSaveCancelBtn'),
-        fontFamily: document.getElementById('printFontFamily'),
+        settingsPanel: document.querySelector('#printDialog .print-settings-panel'),
+        fontFamilyTrigger: document.getElementById('printFontFamilyTrigger'),
+        fontFamilyTriggerLabel: document.getElementById('printFontFamilyTriggerLabel'),
         fontSizePt: document.getElementById('printFontSizePt'),
         lineHeight: document.getElementById('printLineHeight'),
         lineNumbers: document.getElementById('printLineNumbers'),
@@ -118,25 +121,12 @@ function resolveAvailableFontFamily(fontFamily) {
     return fontFamily;
 }
 
-function populateFontSelect(selectedFamily) {
-    if (!ui.fontFamily) return;
-    ui.fontFamily.innerHTML = '';
-
-    const defaultOpt = document.createElement('option');
-    defaultOpt.value = 'default';
-    defaultOpt.textContent = t('ui.dialog.print.font.defaultOption');
-    ui.fontFamily.appendChild(defaultOpt);
-
-    if (Array.isArray(appState.systemFonts)) {
-        for (const font of appState.systemFonts) {
-            const opt = document.createElement('option');
-            opt.value = font.family;
-            opt.textContent = font.display_name || font.family;
-            ui.fontFamily.appendChild(opt);
-        }
-    }
-
-    ui.fontFamily.value = resolveAvailableFontFamily(selectedFamily);
+function updatePrintFontTriggerLabel(fontFamily) {
+    updateFontTriggerLabel(
+        ui.fontFamilyTrigger,
+        ui.fontFamilyTriggerLabel,
+        resolveAvailableFontFamily(fontFamily)
+    );
 }
 
 function getCurrentTabLineNumbers() {
@@ -245,7 +235,7 @@ function applyConfigToForm(cfg) {
         footer_right: cfg.footer_right || '',
     };
 
-    if (ui.fontFamily) ui.fontFamily.value = currentPrintConfig.font_family;
+    updatePrintFontTriggerLabel(currentPrintConfig.font_family);
     if (ui.fontSizePt) ui.fontSizePt.value = String(currentPrintConfig.font_size_pt);
     if (ui.lineHeight) ui.lineHeight.value = String(currentPrintConfig.line_height);
     if (ui.lineNumbers) ui.lineNumbers.checked = currentPrintConfig.line_numbers;
@@ -266,7 +256,7 @@ function applyConfigToForm(cfg) {
 function readConfigFromForm() {
     const selectedMode = ui.lineNumberModeGroup?.querySelector('input[name="printLineNumberMode"]:checked')?.value || 'original';
     const cfg = {
-        font_family: ui.fontFamily?.value || 'default',
+        font_family: resolveAvailableFontFamily(currentPrintConfig?.font_family || 'default'),
         font_size_pt: clampNumber(ui.fontSizePt?.value, 6, 72, 10.5),
         line_height: clampNumber(ui.lineHeight?.value, 1.0, 3.0, 1.5),
         line_numbers: !!ui.lineNumbers?.checked,
@@ -975,7 +965,6 @@ export async function openPrintDialog() {
         ui.rememberSettings.checked = shouldRemember;
     }
 
-    populateFontSelect(shouldRemember ? saved.font_family : appState.fontFamily);
     closePresetSaveBar();
     closeMacroMenu();
     await refreshPresetList('');
@@ -995,6 +984,7 @@ export function closePrintDialog(reason = 'unknown') {
     console.debug('[printDialog] closePrintDialog:', reason, new Error().stack);
     isOpen = false;
     clearTimeout(previewTimer);
+    closeFontPicker(false);
     closeMacroMenu();
     closePresetSaveBar();
     cleanupPrintArtifacts();
@@ -1014,7 +1004,6 @@ export function initPrintDialog() {
     if (!ui.dialog) return;
 
     const formInputs = [
-        ui.fontFamily,
         ui.fontSizePt,
         ui.lineHeight,
         ui.lineNumbers,
@@ -1038,6 +1027,24 @@ export function initPrintDialog() {
         el.addEventListener(evtName, () => {
             readConfigFromForm();
             schedulePreviewRender();
+        });
+    }
+
+    if (ui.fontFamilyTrigger && ui.fontFamilyTriggerLabel) {
+        registerFontPickerTrigger({
+            triggerEl: ui.fontFamilyTrigger,
+            labelEl: ui.fontFamilyTriggerLabel,
+            scrollContainerEl: ui.settingsPanel,
+            getValue: () => currentPrintConfig?.font_family || 'default',
+            onSelect: (family) => {
+                if (!currentPrintConfig) {
+                    currentPrintConfig = getEditorDefaultPrintConfig();
+                }
+                currentPrintConfig.font_family = resolveAvailableFontFamily(family);
+                updatePrintFontTriggerLabel(currentPrintConfig.font_family);
+                schedulePreviewRender();
+            },
+            align: 'left',
         });
     }
 

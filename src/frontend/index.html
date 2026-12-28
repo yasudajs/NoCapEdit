@@ -298,8 +298,11 @@
                             <button type="button" id="printApplyEditorBtn" class="btn-secondary print-small-btn" data-i18n="ui.dialog.print.actions.applyEditor">エディタ設定を反映</button>
                         </div>
                         <div class="print-field">
-                            <label for="printFontFamily" data-i18n="ui.dialog.print.font.family">フォント:</label>
-                            <select id="printFontFamily" class="settings-select"></select>
+                            <label for="printFontFamilyTrigger" data-i18n="ui.dialog.print.font.family">フォント:</label>
+                            <button type="button" id="printFontFamilyTrigger" class="font-picker-trigger print-font-picker-trigger" aria-haspopup="listbox" aria-expanded="false" title="フォントを変更" data-i18n-title="ui.tooltip.fontSelect">
+                                <span id="printFontFamilyTriggerLabel" class="font-picker-trigger-label" data-i18n="ui.dialog.print.font.defaultOption">デフォルト (Monospace)</span>
+                                <span class="font-picker-trigger-arrow" aria-hidden="true">▾</span>
+                            </button>
                         </div>
                         <div class="print-grid-2">
                             <div class="print-field">

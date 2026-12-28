@@ -1688,6 +1688,15 @@ body.ruler-marker-dragging * {
     font-size: 12px;
 }
 
+.print-settings-panel .print-font-picker-trigger {
+    width: 100%;
+    max-width: none;
+    height: 29px;
+    margin: 0;
+    padding: 0 8px;
+    font-size: 12px;
+}
+
 .print-preset-row {
     display: flex;
     align-items: center;
