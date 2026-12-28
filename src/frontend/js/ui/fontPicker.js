@@ -4,7 +4,9 @@ import { loadSystemFonts } from './theme.js';
 
 let isOpen = false;
 let activeIndex = -1;
-let onSelectCallback = null;
+let activeContext = null;
+let defaultContext = null;
+let popupInitialized = false;
 let previewObserver = null;
 let currentOptionButtons = [];
 
@@ -77,9 +79,10 @@ function setActiveIndex(nextIndex, shouldScroll = true) {
 }
 
 function selectOption(familyValue) {
+    const callback = activeContext?.onSelect || null;
     closeFontPicker(true);
-    if (typeof onSelectCallback === 'function') {
-        onSelectCallback(familyValue);
+    if (typeof callback === 'function') {
+        callback(familyValue);
     }
 }
 
@@ -151,7 +154,9 @@ export function renderFontPickerList(query = '') {
     activeIndex = -1;
 
     const normalizedQuery = query.trim().toLowerCase();
-    const currentFamily = appState.fontFamily || 'default';
+    const currentFamily = (activeContext && typeof activeContext.getValue === 'function'
+        ? activeContext.getValue()
+        : appState.fontFamily) || 'default';
 
     const defaultLabel = t('ui.dialog.settings.font.default');
     const defaultMatches = !normalizedQuery
@@ -229,17 +234,29 @@ export function renderFontPickerList(query = '') {
 
 function positionPopup() {
     const popup = elements.fontPickerPopup;
-    const trigger = elements.fontFamilyTrigger;
+    const trigger = activeContext?.triggerEl || elements.fontFamilyTrigger;
     if (!popup || !trigger) return;
 
     const triggerRect = trigger.getBoundingClientRect();
-    const popupWidth = 300;
-    const maxPopupHeight = 360;
+    const align = activeContext?.align || 'right';
     const margin = 8;
+    const maxPopupHeight = 360;
+    const popupWidth = align === 'left'
+        ? Math.max(300, Math.round(triggerRect.width))
+        : 300;
+    const clampedWidth = Math.min(popupWidth, window.innerWidth - margin * 2);
 
-    let left = triggerRect.right - popupWidth;
-    if (left < margin) {
-        left = Math.min(triggerRect.left, window.innerWidth - popupWidth - margin);
+    let left;
+    if (align === 'left') {
+        left = triggerRect.left;
+        if (left + clampedWidth > window.innerWidth - margin) {
+            left = window.innerWidth - clampedWidth - margin;
+        }
+    } else {
+        left = triggerRect.right - clampedWidth;
+        if (left < margin) {
+            left = Math.min(triggerRect.left, window.innerWidth - clampedWidth - margin);
+        }
     }
     if (left < margin) {
         left = margin;
@@ -248,7 +265,7 @@ function positionPopup() {
     const spaceBelow = window.innerHeight - triggerRect.bottom - margin;
     const spaceAbove = triggerRect.top - margin;
 
-    popup.style.width = `${Math.min(popupWidth, window.innerWidth - margin * 2)}px`;
+    popup.style.width = `${clampedWidth}px`;
     popup.style.left = `${Math.round(left)}px`;
 
     if (spaceBelow >= 200 || spaceBelow >= spaceAbove) {
@@ -268,15 +285,17 @@ export function isFontPickerOpen() {
     return isOpen;
 }
 
-export function updateFontPickerTriggerLabel() {
-    const labelEl = elements.fontFamilyTriggerLabel;
+/**
+ * 任意のフォント選択トリガーボタンの表示ラベルとツールチップを更新する
+ */
+export function updateFontTriggerLabel(triggerEl, labelEl, family) {
     if (!labelEl) return;
 
-    const currentFamily = appState.fontFamily || 'default';
+    const currentFamily = family || 'default';
     if (currentFamily === 'default') {
         labelEl.textContent = t('ui.dialog.settings.font.default');
-        if (elements.fontFamilyTrigger) {
-            elements.fontFamilyTrigger.title = t('ui.tooltip.fontSelect');
+        if (triggerEl) {
+            triggerEl.title = t('ui.tooltip.fontSelect');
         }
         return;
     }
@@ -284,15 +303,24 @@ export function updateFontPickerTriggerLabel() {
     const matched = (appState.systemFonts || []).find(f => f.family === currentFamily);
     const displayText = matched ? matched.display_name : currentFamily;
     labelEl.textContent = displayText;
-    if (elements.fontFamilyTrigger) {
-        elements.fontFamilyTrigger.title = matched && matched.display_name !== matched.family
+    if (triggerEl) {
+        triggerEl.title = matched && matched.display_name !== matched.family
             ? `${matched.display_name} (${matched.family})`
             : displayText;
     }
 }
 
-export async function openFontPicker() {
-    if (!elements.fontPickerPopup || !elements.fontFamilyTrigger) return;
+export function updateFontPickerTriggerLabel() {
+    updateFontTriggerLabel(
+        elements.fontFamilyTrigger,
+        elements.fontFamilyTriggerLabel,
+        appState.fontFamily || 'default'
+    );
+}
+
+export async function openFontPicker(context = defaultContext) {
+    const targetContext = context || defaultContext;
+    if (!elements.fontPickerPopup || !targetContext?.triggerEl) return;
     if (appState.fontsLoading) return;
 
     if (!appState.fontsLoaded) {
@@ -302,8 +330,13 @@ export async function openFontPicker() {
         }
     }
 
+    if (activeContext && activeContext !== targetContext && activeContext.triggerEl) {
+        activeContext.triggerEl.setAttribute('aria-expanded', 'false');
+    }
+
+    activeContext = targetContext;
     isOpen = true;
-    elements.fontFamilyTrigger.setAttribute('aria-expanded', 'true');
+    activeContext.triggerEl.setAttribute('aria-expanded', 'true');
     if (elements.fontPickerSearch) {
         elements.fontPickerSearch.value = '';
     }
@@ -321,41 +354,25 @@ export function closeFontPicker(restoreFocus = false) {
     if (!elements.fontPickerPopup) return;
     if (!isOpen && elements.fontPickerPopup.classList.contains('hidden')) return;
 
+    const prevTrigger = activeContext?.triggerEl || elements.fontFamilyTrigger;
     isOpen = false;
+    activeContext = null;
     disconnectPreviewObserver();
     currentOptionButtons = [];
     activeIndex = -1;
     elements.fontPickerPopup.classList.add('hidden');
 
-    if (elements.fontFamilyTrigger) {
-        elements.fontFamilyTrigger.setAttribute('aria-expanded', 'false');
+    if (prevTrigger) {
+        prevTrigger.setAttribute('aria-expanded', 'false');
         if (restoreFocus) {
-            elements.fontFamilyTrigger.focus();
+            prevTrigger.focus();
         }
     }
 }
 
-export function initFontPicker({ onSelect } = {}) {
-    onSelectCallback = onSelect || null;
-
-    if (elements.fontFamilyTrigger) {
-        elements.fontFamilyTrigger.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (isOpen) {
-                closeFontPicker(false);
-            } else {
-                openFontPicker();
-            }
-        });
-
-        elements.fontFamilyTrigger.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                e.preventDefault();
-                e.stopPropagation();
-                openFontPicker();
-            }
-        });
-    }
+function ensurePopupInitialized() {
+    if (popupInitialized) return;
+    popupInitialized = true;
 
     if (elements.fontPickerSearch) {
         elements.fontPickerSearch.addEventListener('input', (e) => {
@@ -394,7 +411,8 @@ export function initFontPicker({ onSelect } = {}) {
     document.addEventListener('mousedown', (e) => {
         if (!isOpen) return;
         const inPopup = elements.fontPickerPopup && elements.fontPickerPopup.contains(e.target);
-        const inTrigger = elements.fontFamilyTrigger && elements.fontFamilyTrigger.contains(e.target);
+        const currentTrigger = activeContext?.triggerEl || elements.fontFamilyTrigger;
+        const inTrigger = currentTrigger && currentTrigger.contains(e.target);
         if (!inPopup && !inTrigger) {
             closeFontPicker(false);
         }
@@ -405,17 +423,77 @@ export function initFontPicker({ onSelect } = {}) {
             positionPopup();
         }
     });
+}
 
-    const settingsContent = elements.settingsDialog
-        ? elements.settingsDialog.querySelector('.dialog-content')
-        : null;
-    if (settingsContent) {
-        settingsContent.addEventListener('scroll', () => {
-            if (isOpen) {
+/**
+ * 共通フォント選択ポップアップを開くトリガーボタンを登録する
+ */
+export function registerFontPickerTrigger({
+    triggerEl,
+    labelEl,
+    scrollContainerEl = null,
+    getValue,
+    onSelect,
+    align = 'right',
+} = {}) {
+    if (!triggerEl) return null;
+    ensurePopupInitialized();
+
+    const context = {
+        triggerEl,
+        labelEl,
+        scrollContainerEl,
+        getValue,
+        onSelect,
+        align,
+    };
+
+    triggerEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (isOpen && activeContext === context) {
+            closeFontPicker(false);
+        } else {
+            openFontPicker(context);
+        }
+    });
+
+    triggerEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            e.stopPropagation();
+            openFontPicker(context);
+        }
+    });
+
+    if (scrollContainerEl) {
+        scrollContainerEl.addEventListener('scroll', () => {
+            if (isOpen && activeContext === context) {
                 closeFontPicker(false);
             }
         });
     }
+
+    const initialFamily = typeof getValue === 'function' ? getValue() : 'default';
+    updateFontTriggerLabel(triggerEl, labelEl, initialFamily);
+
+    return context;
+}
+
+export function initFontPicker({ onSelect } = {}) {
+    ensurePopupInitialized();
+
+    const settingsContent = elements.settingsDialog
+        ? elements.settingsDialog.querySelector('.dialog-content')
+        : null;
+
+    defaultContext = registerFontPickerTrigger({
+        triggerEl: elements.fontFamilyTrigger,
+        labelEl: elements.fontFamilyTriggerLabel,
+        scrollContainerEl: settingsContent,
+        getValue: () => appState.fontFamily || 'default',
+        onSelect: onSelect || null,
+        align: 'right',
+    });
 
     updateFontPickerTriggerLabel();
 }
