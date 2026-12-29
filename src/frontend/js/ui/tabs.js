@@ -3,7 +3,7 @@ import { appState, elements } from '../state.js';
 import { incrementUnsavedTabCounter } from '../state.js';
 import { generateTabId, getFileNameFromPath, isAutoCreatedFileName } from '../utils/helpers.js';
 import { ensureTauriApi } from '../core/tauri.js';
-import { updateEditorMetrics, applyWordWrap, applyLineNumbers, applyRuler, applyIndentGuides, applyInvisibleCharacters, applyIndent, applyAutoIndent, applyAutoCloseBrackets, applyReadOnly } from './editor.js';
+import { updateEditorMetrics, applyWordWrap, applyLineNumbers, applyRuler, applyIndentGuides, applyInvisibleCharacters, applyEofMarker, applyIndent, applyAutoIndent, applyAutoCloseBrackets, applyReadOnly } from './editor.js';
 import { autoSave, shouldDeleteEmptyFile, persistTabWithRecovery } from '../core/fileSystem.js';
 import { getContent, setContent, getSelection, setSelection, focusEditor, createTabState, getEditorState, setEditorState } from './codemirror.js';
 
@@ -123,7 +123,7 @@ export async function createNewTab() {
             content: '',
             encoding: appState.defaultEncoding || 'UTF-8',
             eol: appState.defaultEol || 'CRLF',
-            editorState: createTabState('', { wordWrap: appState.wordWrap, lineNumbers: appState.lineNumbers, indentGuides: appState.indentGuides, invisibleCharacters: appState.invisibleCharacters, tabBehavior: appState.tabBehavior, autoCloseBrackets: appState.autoCloseBrackets }),
+            editorState: createTabState('', { wordWrap: appState.wordWrap, lineNumbers: appState.lineNumbers, indentGuides: appState.indentGuides, invisibleCharacters: appState.invisibleCharacters, eofMarker: appState.eofMarker, tabBehavior: appState.tabBehavior, autoCloseBrackets: appState.autoCloseBrackets }),
             wordWrap: appState.wordWrap,
             lineNumbers: appState.lineNumbers,
             ruler: appState.ruler,
@@ -184,6 +184,7 @@ export async function switchTab(tabId) {
                     lineNumbers: lineNumbersState,
                     indentGuides: indentGuidesState,
                     invisibleCharacters: invisibleCharactersState,
+                    eofMarker: appState.eofMarker,
                     tabBehavior: appState.tabBehavior,
                     autoCloseBrackets: appState.autoCloseBrackets,
                     readOnly: !!tab.isReadOnly
@@ -198,6 +199,7 @@ export async function switchTab(tabId) {
             applyRuler(rulerState);
             applyIndentGuides(indentGuidesState);
             applyInvisibleCharacters(invisibleCharactersState);
+            applyEofMarker(appState.eofMarker);
             applyIndent(appState.tabBehavior);
             applyAutoIndent(appState.autoIndent);
             applyAutoCloseBrackets(appState.autoCloseBrackets);
@@ -233,7 +235,7 @@ export async function closeTab(tabId) {
             await switchTab(appState.tabs[nextIdx].id);
         } else {
             appState.currentTab = null;
-            setEditorState(createTabState(''));
+            setEditorState(createTabState('', { eofMarker: appState.eofMarker }));
             await createNewTab();
         }
     }

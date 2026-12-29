@@ -3,7 +3,7 @@ import { appState, elements } from '../state.js';
 import { MAX_FONT_SIZE, MIN_FONT_SIZE, MAX_LINE_HEIGHT, MIN_LINE_HEIGHT, LINE_HEIGHT_STEP, AUTOSAVE_DELAY_MS } from '../state.js';
 import { renderTabs, updateTabStatus } from './tabs.js';
 import { autoSave } from '../core/fileSystem.js';
-import { getContent, setContent, getCursorMetrics, getSelection, setSelection, replaceRange, focusEditor, getEditorState, updateWrap, updateLineNumbers, updateIndentGuides, updateInvisibleCharacters, updateIndent, updateAutoIndent, updateAutoCloseBrackets, updateReadOnly, getEditorView, insertTimestampCommand, resyncEditorPosition } from './codemirror.js';
+import { getContent, setContent, getCursorMetrics, getSelection, setSelection, replaceRange, focusEditor, getEditorState, updateWrap, updateLineNumbers, updateIndentGuides, updateInvisibleCharacters, updateEofMarker, updateIndent, updateAutoIndent, updateAutoCloseBrackets, updateReadOnly, getEditorView, insertTimestampCommand, resyncEditorPosition } from './codemirror.js';
 import { isFindWidgetOpen, updateMatches } from './findReplace.js';
 import { setRulerVisibility, updateRulerCursor, syncRulerMetrics } from './ruler.js';
 
@@ -303,6 +303,14 @@ export function toggleInvisibleCharacters() {
     tab.invisibleCharacters = newInvisibleChars;
     applyInvisibleCharacters(newInvisibleChars);
     console.log(`[InvisibleChars] タブ "${tab.fileName}" の不可視文字表示を ${newInvisibleChars ? 'ON' : 'OFF'} に切り替えました`);
+}
+
+/**
+ * エディタのファイル終端（EOF）マーカー表示設定を適用する
+ * @param {boolean} enable - [EOF] マーカーを表示するかどうか
+ */
+export function applyEofMarker(enable) {
+    updateEofMarker(enable);
 }
 
 export function getIndentString() {

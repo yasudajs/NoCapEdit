@@ -23,6 +23,7 @@ export async function saveApplicationSettings() {
                 ruler: appState.ruler,
                 indent_guides: appState.indentGuides,
                 invisible_characters: appState.invisibleCharacters,
+                eof_marker: appState.eofMarker,
                 auto_indent: appState.autoIndent,
                 auto_close_brackets: appState.autoCloseBrackets,
                 file_organization: appState.fileOrganization,

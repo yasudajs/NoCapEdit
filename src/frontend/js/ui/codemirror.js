@@ -1,4 +1,4 @@
-import { EditorView, keymap, placeholder as cmPlaceholder, drawSelection, dropCursor, lineNumbers, ViewPlugin, Decoration, WidgetType } from '@codemirror/view';
+import { EditorView, keymap, placeholder as cmPlaceholder, drawSelection, dropCursor, lineNumbers, ViewPlugin, Decoration, WidgetType, layer, RectangleMarker } from '@codemirror/view';
 import { EditorState, Compartment, RangeSetBuilder, Text, EditorSelection, StateField, StateEffect } from '@codemirror/state';
 import {
     defaultKeymap, history, historyKeymap,
@@ -36,6 +36,89 @@ export const wrapCompartment = new Compartment();
 export const lineNumbersCompartment = new Compartment();
 export const indentGuidesCompartment = new Compartment();
 export const invisibleCharsCompartment = new Compartment();
+export const eofMarkerCompartment = new Compartment();
+
+let cachedCursorHeightKey = '';
+let cachedCursorHeight = 0;
+
+/**
+ * 現在のエディタフォントに対するテキスト選択ボックスの高さ（line-height: normal 基準）を計測・キャッシュする
+ * @param {EditorView} view
+ * @returns {number}
+ */
+function measureTextCursorHeight(view) {
+    const style = window.getComputedStyle(view.contentDOM);
+    const key = `${style.fontFamily}|${style.fontSize}`;
+    if (key === cachedCursorHeightKey && cachedCursorHeight > 0) {
+        return cachedCursorHeight;
+    }
+
+    const probe = document.createElement('span');
+    probe.textContent = 'あAg';
+    probe.style.position = 'absolute';
+    probe.style.visibility = 'hidden';
+    probe.style.pointerEvents = 'none';
+    probe.style.whiteSpace = 'pre';
+    probe.style.lineHeight = 'normal';
+    probe.style.fontFamily = style.fontFamily;
+    probe.style.fontSize = style.fontSize;
+    view.contentDOM.appendChild(probe);
+    const h = probe.getBoundingClientRect().height;
+    probe.remove();
+
+    const fontSize = parseFloat(style.fontSize) || 20;
+    cachedCursorHeight = h > 0 ? h : Math.round(fontSize * 1.25);
+    cachedCursorHeightKey = key;
+    return cachedCursorHeight;
+}
+
+/**
+ * 直前文字の大きさや[EOF]サイズに左右されず、常に範囲選択時と同じテキスト高さに一致するカーソルを描画するレイヤー
+ */
+const fixedCursorLayer = layer({
+    above: true,
+    markers(view) {
+        const { state } = view;
+        const cursors = [];
+        const scrollRect = view.scrollDOM.getBoundingClientRect();
+        const baseLeft = scrollRect.left - view.scrollDOM.scrollLeft * view.scaleX;
+        const baseTop = scrollRect.top - view.scrollDOM.scrollTop * view.scaleY;
+        const textHeight = measureTextCursorHeight(view);
+
+        for (const r of state.selection.ranges) {
+            const prim = r === state.selection.main;
+            const className = prim ? 'cm-cursor cm-cursor-primary' : 'cm-cursor cm-cursor-secondary';
+            const pos = view.coordsAtPos(r.head, r.assoc || 1);
+            if (!pos) continue;
+
+            const block = view.lineBlockAt(r.head);
+            const defaultLH = view.defaultLineHeight || Math.max(1, pos.bottom - pos.top);
+            const blockTopViewport = view.documentTop + block.top;
+            const rowCount = Math.max(1, Math.round(block.height / defaultLH));
+            const rowHeight = block.height / rowCount;
+            const midY = (pos.top + pos.bottom) / 2;
+            const rowIndex = Math.max(0, Math.min(rowCount - 1, Math.floor((midY - blockTopViewport) / rowHeight)));
+
+            const cursorHeight = Math.min(rowHeight, textHeight);
+            const rowTopViewport = blockTopViewport + rowIndex * rowHeight;
+            const left = pos.left - baseLeft;
+            const top = (rowTopViewport + (rowHeight - cursorHeight) / 2) - baseTop;
+            cursors.push(new RectangleMarker(className, left, top, null, cursorHeight));
+        }
+        return cursors;
+    },
+    update(update, dom) {
+        if (update.transactions.some(tr => tr.selection)) {
+            dom.style.animationName = dom.style.animationName === 'cm-blink' ? 'cm-blink2' : 'cm-blink';
+        }
+        return update.docChanged || update.selectionSet || update.geometryChanged || update.viewportChanged;
+    },
+    mount(dom) {
+        dom.classList.add('cm-cursorLayer');
+        dom.style.animationDuration = '1200ms';
+    },
+    class: 'cm-fixed-cursor-layer'
+});
 export const indentCompartment = new Compartment();
 export const closeBracketsCompartment = new Compartment();
 export const themeCompartment = new Compartment();
@@ -1145,6 +1228,63 @@ export const hiddenSoftBreakPlugin = ViewPlugin.fromClass(class {
 });
 
 /**
+ * ファイル終端（[EOF]）マーカー描画用ウィジェット
+ */
+class EofWidget extends WidgetType {
+    toDOM() {
+        const wrap = document.createElement('span');
+        wrap.className = 'cm-eof-marker';
+        wrap.setAttribute('aria-hidden', 'true');
+
+        const text = document.createElement('span');
+        text.className = 'cm-eof-marker-text';
+        text.textContent = '[EOF]';
+        wrap.appendChild(text);
+        return wrap;
+    }
+
+    eq() {
+        return true;
+    }
+
+    ignoreEvent() {
+        return true;
+    }
+}
+
+const eofWidgetDeco = Decoration.widget({ widget: new EofWidget(), side: 1 });
+
+/**
+ * ファイル終端（[EOF]）マーカー描画用 ViewPlugin（空ファイル＝0文字のときは非表示）
+ */
+export const eofMarkerPlugin = ViewPlugin.fromClass(class {
+    constructor(view) {
+        this.decorations = this.buildDecorations(view);
+    }
+
+    update(update) {
+        if (update.docChanged || update.viewportChanged) {
+            this.decorations = this.buildDecorations(update.view);
+        }
+    }
+
+    buildDecorations(view) {
+        const doc = view.state.doc;
+        if (doc.length === 0) return Decoration.none;
+
+        const docEnd = doc.length;
+        for (const { from, to } of view.visibleRanges) {
+            if (docEnd >= from && docEnd <= to) {
+                return Decoration.set([eofWidgetDeco.range(docEnd)]);
+            }
+        }
+        return Decoration.none;
+    }
+}, {
+    decorations: v => v.decorations
+});
+
+/**
  * 行末マーカー（U+000B）の後ろに単一カーソルが入り込まないよう補正する TransactionFilter
  */
 const softBreakCursorFilter = EditorState.transactionFilter.of(tr => {
@@ -1304,6 +1444,9 @@ export const baseTheme = EditorView.theme({
     },
     ".cm-lineWrapping .cm-line": {
         "--cm-line-pad-right": "max(16px, 1.2em)",
+    },
+    "&.has-eof-marker .cm-lineWrapping .cm-line": {
+        "--cm-line-pad-right": "max(16px, 2.8em)",
     },
     ".cm-indent-guides": {
         position: "absolute",
@@ -1483,6 +1626,7 @@ export function getDefaultExtensions(options = {}) {
     const lineNumbersEnabled = options.lineNumbers !== undefined ? options.lineNumbers : false;
     const indentGuidesEnabled = options.indentGuides !== undefined ? options.indentGuides : false;
     const invisibleCharsEnabled = options.invisibleCharacters !== undefined ? options.invisibleCharacters : false;
+    const eofMarkerEnabled = options.eofMarker !== undefined ? options.eofMarker : true;
     const closeBracketsEnabled = options.autoCloseBrackets !== undefined ? options.autoCloseBrackets : autoCloseBracketsEnabled;
     const tabBehavior = options.tabBehavior || 'tab4';
     const languageSupport = options.languageSupport || [];
@@ -1492,6 +1636,7 @@ export function getDefaultExtensions(options = {}) {
         EditorState.allowMultipleSelections.of(true),
         columnSelectionField,
         drawSelection(),
+        fixedCursorLayer,
         dropCursor(),
         visualRectangularSelection(
             (e) => e.button === 0 && e.ctrlKey && e.shiftKey && e.altKey && !e.metaKey
@@ -1510,6 +1655,7 @@ export function getDefaultExtensions(options = {}) {
         lineNumbersCompartment.of(lineNumbersEnabled ? lineNumbers() : []),
         indentGuidesCompartment.of(indentGuidesEnabled ? indentGuidesPlugin : []),
         invisibleCharsCompartment.of(invisibleCharsEnabled ? invisibleCharactersPlugin : hiddenSoftBreakPlugin),
+        eofMarkerCompartment.of(eofMarkerEnabled ? eofMarkerPlugin : []),
         softBreakCursorFilter,
         softBreakClipboardHandlers,
         indentCompartment.of(getIndentExtension(tabBehavior)),
@@ -1603,6 +1749,7 @@ export function initCodeMirror(parentEl, options = {}) {
         lineNumbers: options.lineNumbers,
         indentGuides: options.indentGuides,
         invisibleCharacters: options.invisibleCharacters,
+        eofMarker: options.eofMarker,
         tabBehavior: options.tabBehavior,
         autoCloseBrackets: options.autoCloseBrackets,
     });
@@ -1630,6 +1777,9 @@ export function initCodeMirror(parentEl, options = {}) {
     if (parentEl) {
         parentEl.classList.toggle('has-line-numbers', initialLineNumbers);
     }
+
+    const initialEofMarker = options.eofMarker !== undefined ? options.eofMarker : true;
+    editorView.dom.classList.toggle('has-eof-marker', !!initialEofMarker);
 
     return editorView;
 }
@@ -1721,6 +1871,20 @@ export function updateInvisibleCharacters(enable) {
     editorView.dispatch({
         effects: invisibleCharsCompartment.reconfigure(enable ? invisibleCharactersPlugin : hiddenSoftBreakPlugin)
     });
+}
+
+/**
+ * ファイル終端（EOF）マーカーの動的更新
+ * @param {boolean} enable
+ */
+export function updateEofMarker(enable) {
+    if (!editorView) return;
+    editorView.dispatch({
+        effects: eofMarkerCompartment.reconfigure(enable ? eofMarkerPlugin : [])
+    });
+    if (editorView.dom) {
+        editorView.dom.classList.toggle('has-eof-marker', !!enable);
+    }
 }
 
 /**

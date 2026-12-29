@@ -315,6 +315,7 @@ const DICT = {
                 ruler: "ルーラーの表示を変更",
                 indentGuides: "インデントガイドの表示を変更",
                 invisibleChars: "不可視文字の表示を変更",
+                eofMarker: "ファイル終端（EOF）の表示を変更",
                 fileOrganization: "ファイル整理を変更",
                 defaultEncoding: "新規作成時のデフォルト文字コードを変更",
                 defaultEol: "新規作成時のデフォルト改行コードを変更",
@@ -403,6 +404,11 @@ const DICT = {
                     },
                     invisibleChars: {
                         label: "不可視文字の表示:",
+                        off: "無効（表示しない）",
+                        on: "有効（表示する）"
+                    },
+                    eofMarker: {
+                        label: "ファイル終端(EOF)の表示:",
                         off: "無効（表示しない）",
                         on: "有効（表示する）"
                     },
