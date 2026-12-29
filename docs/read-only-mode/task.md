@@ -6,5 +6,5 @@
 - [x] バックエンド（Rust）実装（リネームコマンド・ファイル整理 `@` 対応）
 - [x] フロントエンド実装（状態・CodeMirror・ファイル操作・タブ・ステータスバー・検索置換・ショートカット・スタイル・i18n・ヘルプ）
 - [x] ユーザー向けドキュメント更新（`docs/SHORTCUTS.md`, `docs/USER_GUIDE.md`）
-- [ ] ビルド・静的チェック検証（`npm run build`, `cargo check`）
-- [ ] ウォークスルー作成（`docs/read-only-mode/walkthrough.md`）と変更履歴追記（`docs/history.md`）
+- [x] ビルド・静的チェック検証（`npm run build`, `cargo check`）
+- [x] ウォークスルー作成（`docs/read-only-mode/walkthrough.md`）と変更履歴追記（`docs/history.md`）
