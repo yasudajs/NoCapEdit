@@ -40,6 +40,15 @@ export const indentCompartment = new Compartment();
 export const closeBracketsCompartment = new Compartment();
 export const themeCompartment = new Compartment();
 export const languageCompartment = new Compartment();
+export const readOnlyCompartment = new Compartment();
+
+function buildReadOnlyExtension(isReadOnly) {
+    if (!isReadOnly) return [];
+    return [
+        EditorState.readOnly.of(true),
+        EditorState.transactionFilter.of(tr => (tr.docChanged ? [] : tr)),
+    ];
+}
 
 /**
  * ファイル名から対応する CodeMirror LanguageSupport を取得（非同期）
@@ -402,6 +411,7 @@ export function customDeleteSoftBreak(view) {
  * @returns {boolean}
  */
 export function insertTimestampCommand(view) {
+    if (view.state.readOnly) return false;
     const now = new Date();
     const year = now.getFullYear();
     const month = String(now.getMonth() + 1).padStart(2, '0');
@@ -1495,6 +1505,7 @@ export function getDefaultExtensions(options = {}) {
         search({ top: true }),
         highlightSelectionMatches(),
         themeCompartment.of(baseTheme),
+        readOnlyCompartment.of(buildReadOnlyExtension(!!options.readOnly)),
         wrapCompartment.of(wrap ? EditorView.lineWrapping : []),
         lineNumbersCompartment.of(lineNumbersEnabled ? lineNumbers() : []),
         indentGuidesCompartment.of(indentGuidesEnabled ? indentGuidesPlugin : []),
@@ -1658,6 +1669,17 @@ export function updateWrap(enable) {
     if (!editorView) return;
     editorView.dispatch({
         effects: wrapCompartment.reconfigure(enable ? EditorView.lineWrapping : [])
+    });
+}
+
+/**
+ * 読み取り専用モードの動的更新
+ * @param {boolean} enable
+ */
+export function updateReadOnly(enable) {
+    if (!editorView) return;
+    editorView.dispatch({
+        effects: readOnlyCompartment.reconfigure(buildReadOnlyExtension(!!enable))
     });
 }
 

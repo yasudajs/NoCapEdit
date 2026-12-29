@@ -1,5 +1,5 @@
 import { increaseLineHeight, decreaseLineHeight, zoomIn, zoomOut, resetZoomAndLineHeight, toggleWordWrap, toggleLineNumbers, toggleRuler, toggleIndentGuides, toggleInvisibleCharacters } from './editor.js';
-import { triggerManualSave, triggerManualSaveAs, openFileDialog } from '../core/fileSystem.js';
+import { triggerManualSave, triggerManualSaveAs, openFileDialog, toggleTabReadOnly } from '../core/fileSystem.js';
 import { switchTabByOffset, createNewTab, closeTab } from './tabs.js';
 import { toggleSettingsDialog } from './settings.js';
 import { openFind, openReplace, closeFind, isFindWidgetOpen } from './findReplace.js';
@@ -169,6 +169,15 @@ export function setupKeyboardShortcuts() {
                 e.preventDefault();
                 if (!e.repeat) {
                     openPrintDialog();
+                }
+                return;
+            }
+
+            // 読み取り専用モード切り替え: Ctrl + @ (JIS配列 Ctrl+@ / US配列 Ctrl+Shift+2)
+            if (!e.altKey && e.key === '@') {
+                e.preventDefault();
+                if (!e.repeat) {
+                    toggleTabReadOnly();
                 }
                 return;
             }

@@ -2,12 +2,12 @@ import { t } from '../../i18n.js';
 import { appState, elements } from '../state.js';
 import { getCurrentTab } from './tabs.js';
 import { focusEditor } from './codemirror.js';
-import { changeTabEol, changeTabEncoding, reopenTabWithEncoding } from '../core/fileSystem.js';
+import { changeTabEol, changeTabEncoding, reopenTabWithEncoding, toggleTabReadOnly } from '../core/fileSystem.js';
 
 const EOL_OPTIONS = ['CRLF', 'LF', 'CR'];
 const ENCODING_OPTIONS = ['UTF-8', 'UTF-8(BOM)', 'Shift_JIS', 'EUC-JP', 'UTF-16LE', 'UTF-16BE'];
 
-let activeMenuType = null; // 'eol' | 'encoding' | null
+let activeMenuType = null; // 'eol' | 'encoding' | 'readOnly' | null
 
 export function closeStatusPopupMenu(shouldFocusEditor = false) {
     if (!elements.statusPopupMenu) return;
@@ -16,6 +16,7 @@ export function closeStatusPopupMenu(shouldFocusEditor = false) {
     elements.statusPopupMenu.innerHTML = '';
     if (elements.statusEolBtn) elements.statusEolBtn.classList.remove('active');
     if (elements.statusEncodingBtn) elements.statusEncodingBtn.classList.remove('active');
+    if (elements.statusReadOnlyBtn) elements.statusReadOnlyBtn.classList.remove('active');
     activeMenuType = null;
     if (shouldFocusEditor) {
         focusEditor();
@@ -72,7 +73,7 @@ function positionMenuAboveButton(anchorBtn) {
 
 function openEolMenu() {
     const tab = getCurrentTab();
-    if (!tab || !elements.statusPopupMenu) return;
+    if (!tab || tab.isReadOnly || !elements.statusPopupMenu) return;
 
     if (activeMenuType === 'eol') {
         closeStatusPopupMenu(true);
@@ -113,23 +114,27 @@ function openEncodingMenu() {
     const menu = elements.statusPopupMenu;
     menu.classList.remove('compact');
 
-    menu.appendChild(createMenuHeader(t('status.menu.convertTitle')));
-    for (const enc of ENCODING_OPTIONS) {
-        const label = enc === 'UTF-8(BOM)' ? t('status.encodingOption.utf8Bom') : enc;
-        menu.appendChild(
-            createMenuItem(label, enc === currentEncoding, async () => {
-                await changeTabEncoding(tab, enc);
-            })
-        );
+    if (!tab.isReadOnly) {
+        menu.appendChild(createMenuHeader(t('status.menu.convertTitle')));
+        for (const enc of ENCODING_OPTIONS) {
+            const label = enc === 'UTF-8(BOM)' ? t('status.encodingOption.utf8Bom') : enc;
+            menu.appendChild(
+                createMenuItem(label, enc === currentEncoding, async () => {
+                    await changeTabEncoding(tab, enc);
+                })
+            );
+        }
     }
 
     if (tab.filePath) {
-        menu.appendChild(createMenuDivider());
+        if (!tab.isReadOnly) {
+            menu.appendChild(createMenuDivider());
+        }
         menu.appendChild(createMenuHeader(t('status.menu.reopenTitle')));
         for (const enc of ENCODING_OPTIONS) {
             const label = enc === 'UTF-8(BOM)' ? t('status.encodingOption.utf8Bom') : enc;
             menu.appendChild(
-                createMenuItem(label, false, async () => {
+                createMenuItem(label, tab.isReadOnly && enc === currentEncoding, async () => {
                     await reopenTabWithEncoding(tab, enc);
                 })
             );
@@ -140,6 +145,37 @@ function openEncodingMenu() {
     menu.classList.remove('hidden');
     if (elements.statusEncodingBtn) elements.statusEncodingBtn.classList.add('active');
     activeMenuType = 'encoding';
+}
+
+function openReadOnlyMenu() {
+    const tab = getCurrentTab();
+    if (!tab || !elements.statusPopupMenu) return;
+
+    if (activeMenuType === 'readOnly') {
+        closeStatusPopupMenu(true);
+        return;
+    }
+    closeStatusPopupMenu(false);
+
+    const isReadOnly = !!tab.isReadOnly;
+    const menu = elements.statusPopupMenu;
+    menu.classList.remove('compact');
+    menu.appendChild(createMenuHeader(t('status.menu.readOnlyTitle')));
+    menu.appendChild(
+        createMenuItem(t('status.readOnlyOption.write'), !isReadOnly, async () => {
+            await toggleTabReadOnly(false);
+        })
+    );
+    menu.appendChild(
+        createMenuItem(t('status.readOnlyOption.read'), isReadOnly, async () => {
+            await toggleTabReadOnly(true);
+        })
+    );
+
+    positionMenuAboveButton(elements.statusReadOnlyBtn);
+    menu.classList.remove('hidden');
+    if (elements.statusReadOnlyBtn) elements.statusReadOnlyBtn.classList.add('active');
+    activeMenuType = 'readOnly';
 }
 
 export function initStatusEncodingMenu() {
@@ -155,11 +191,17 @@ export function initStatusEncodingMenu() {
             openEncodingMenu();
         });
     }
+    if (elements.statusReadOnlyBtn) {
+        elements.statusReadOnlyBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openReadOnlyMenu();
+        });
+    }
 
     document.addEventListener('click', (e) => {
         if (!activeMenuType) return;
         const menu = elements.statusPopupMenu;
-        if (menu && !menu.contains(e.target) && e.target !== elements.statusEolBtn && e.target !== elements.statusEncodingBtn) {
+        if (menu && !menu.contains(e.target) && e.target !== elements.statusEolBtn && e.target !== elements.statusEncodingBtn && e.target !== elements.statusReadOnlyBtn) {
             closeStatusPopupMenu(false);
         }
     });

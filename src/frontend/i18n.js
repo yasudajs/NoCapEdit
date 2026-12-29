@@ -66,12 +66,14 @@ const DICT = {
             },
             tooltip: {
                 changeEol: "改行コードを変更",
-                changeEncoding: "文字コードを変更"
+                changeEncoding: "文字コードを変更",
+                changeReadOnly: "編集モードを変更 (Ctrl+@)"
             },
             menu: {
                 eolTitle: "改行コード",
                 convertTitle: "文字コードを変更して保存（変換）",
-                reopenTitle: "指定の文字コードで開き直す（再読み込み）"
+                reopenTitle: "指定の文字コードで開き直す（再読み込み）",
+                readOnlyTitle: "編集モード"
             },
             eolOption: {
                 CRLF: "CRLF (Windows)",
@@ -80,6 +82,15 @@ const DICT = {
             },
             encodingOption: {
                 utf8Bom: "UTF-8 (BOM付き)"
+            },
+            readOnlyOption: {
+                write: "Write (書き込み可能)",
+                read: "Read (読み取り専用)"
+            },
+            readOnly: {
+                unsavedBlocked: "未保存ファイルは読み取り専用にできません（先に保存してください）",
+                enabled: "{fileName} を読み取り専用にしました",
+                disabled: "{fileName} の読み取り専用を解除しました"
             },
             reopen: {
                 confirmTitle: "文字コードを指定して再読み込み",
@@ -106,7 +117,8 @@ const DICT = {
             state: {
                 saving: "保存中...",
                 editing: "編集中",
-                saved: "保存済み"
+                saved: "保存済み",
+                readOnly: "読み取り専用ファイルです。"
             },
             status: {
                 manualSaveHint: "※Ctrl+Sで保存できます",
@@ -140,7 +152,21 @@ const DICT = {
                 maxLimitReached: "同名ファイル回避の上限に達しました",
                 invalidPath: "保存先パスが不正です",
                 fileTooLarge: "ファイルサイズが上限（10MB）を超えているため開けません",
-                binaryFileNotSupported: "バイナリファイルのため開けません"
+                binaryFileNotSupported: "バイナリファイルのため開けません",
+                sourceNotFound: "元のファイルが見つかりません",
+                targetAlreadyExists: "同じ名前のファイルが既に存在します"
+            },
+            readOnly: {
+                outsideHomeTitle: "ホームフォルダ外のファイル名変更",
+                outsideHomeEnableMessage: "このファイルはホームフォルダ外にあります。\nファイル名の先頭に「@」を付けて変更すると、他のアプリからの参照に影響する可能性があります。\n\n読み取り専用にしますか？",
+                outsideHomeDisableMessage: "このファイルはホームフォルダ外にあります。\nファイル名の先頭から「@」を外して変更すると、他のアプリからの参照に影響する可能性があります。\n\n読み取り専用を解除しますか？",
+                outsideHomeEnableOk: "読み取り専用にする",
+                outsideHomeDisableOk: "読み取り専用を解除",
+                conflictTitle: "同名ファイルが存在します",
+                conflictMessage: "変更先のファイル名「{fileName}」は既に存在します（または別のタブで開かれています）。\n別名で保存しますか？",
+                conflictSaveAs: "別名で保存する",
+                cancel: "キャンセル",
+                renameFailed: "ファイル名の変更に失敗しました: {error}"
             },
                 status: {
                     saving: "保存中...",
@@ -222,6 +248,7 @@ const DICT = {
                 print: "印刷",
                 save: "手動保存",
                 saveAs: "名前をつけて保存",
+                toggleReadOnly: "読み取り専用モードの切り替え",
                 newTab: "新規タブ追加",
                 closeTab: "タブを閉じる",
                 openExplorer: "エクスプローラーを開く",

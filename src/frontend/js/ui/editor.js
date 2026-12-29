@@ -3,7 +3,7 @@ import { appState, elements } from '../state.js';
 import { MAX_FONT_SIZE, MIN_FONT_SIZE, MAX_LINE_HEIGHT, MIN_LINE_HEIGHT, LINE_HEIGHT_STEP, AUTOSAVE_DELAY_MS } from '../state.js';
 import { renderTabs, updateTabStatus } from './tabs.js';
 import { autoSave } from '../core/fileSystem.js';
-import { getContent, setContent, getCursorMetrics, getSelection, setSelection, replaceRange, focusEditor, getEditorState, updateWrap, updateLineNumbers, updateIndentGuides, updateInvisibleCharacters, updateIndent, updateAutoIndent, updateAutoCloseBrackets, getEditorView, insertTimestampCommand, resyncEditorPosition } from './codemirror.js';
+import { getContent, setContent, getCursorMetrics, getSelection, setSelection, replaceRange, focusEditor, getEditorState, updateWrap, updateLineNumbers, updateIndentGuides, updateInvisibleCharacters, updateIndent, updateAutoIndent, updateAutoCloseBrackets, updateReadOnly, getEditorView, insertTimestampCommand, resyncEditorPosition } from './codemirror.js';
 import { isFindWidgetOpen, updateMatches } from './findReplace.js';
 import { setRulerVisibility, updateRulerCursor, syncRulerMetrics } from './ruler.js';
 
@@ -36,6 +36,8 @@ export function updateEditorMetrics() {
         if (elements.statusEolBtn) elements.statusEolBtn.classList.add('hidden');
         if (elements.statusEncodingSep) elements.statusEncodingSep.classList.add('hidden');
         if (elements.statusEncodingBtn) elements.statusEncodingBtn.classList.add('hidden');
+        if (elements.statusReadOnlySep) elements.statusReadOnlySep.classList.add('hidden');
+        if (elements.statusReadOnlyBtn) elements.statusReadOnlyBtn.classList.add('hidden');
         return;
     }
 
@@ -63,10 +65,12 @@ export function updateEditorMetrics() {
     const currentTab = appState.tabs.find(t => t.id === appState.currentTab);
     const eolLabel = (currentTab && currentTab.eol) ? currentTab.eol : (appState.defaultEol || 'CRLF');
     const encodingLabel = (currentTab && currentTab.encoding) ? currentTab.encoding : (appState.defaultEncoding || 'UTF-8');
+    const isReadOnly = !!(currentTab && currentTab.isReadOnly);
 
     if (elements.statusEolSep) elements.statusEolSep.classList.remove('hidden');
     if (elements.statusEolBtn) {
         elements.statusEolBtn.textContent = eolLabel;
+        elements.statusEolBtn.disabled = isReadOnly;
         elements.statusEolBtn.classList.remove('hidden');
     }
     if (elements.statusEncodingSep) elements.statusEncodingSep.classList.remove('hidden');
@@ -74,13 +78,27 @@ export function updateEditorMetrics() {
         elements.statusEncodingBtn.textContent = encodingLabel;
         elements.statusEncodingBtn.classList.remove('hidden');
     }
+    if (elements.statusReadOnlySep) elements.statusReadOnlySep.classList.remove('hidden');
+    if (elements.statusReadOnlyBtn) {
+        elements.statusReadOnlyBtn.textContent = isReadOnly ? 'Read' : 'Write';
+        elements.statusReadOnlyBtn.classList.toggle('read-only', isReadOnly);
+        elements.statusReadOnlyBtn.classList.remove('hidden');
+    }
+}
+
+export function applyReadOnly(enabled) {
+    const isReadOnly = !!enabled;
+    updateReadOnly(isReadOnly);
+    if (elements.editor) {
+        elements.editor.classList.toggle('read-only-mode', isReadOnly);
+    }
 }
 
 export function onEditorInput() {
     if (!appState.currentTab) return;
 
     const tab = appState.tabs.find(t => t.id === appState.currentTab);
-    if (!tab) return;
+    if (!tab || tab.isReadOnly) return;
 
     const wasDirty = tab.isDirty;
     const state = getEditorState();

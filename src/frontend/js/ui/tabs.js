@@ -3,7 +3,7 @@ import { appState, elements } from '../state.js';
 import { incrementUnsavedTabCounter } from '../state.js';
 import { generateTabId, getFileNameFromPath, isAutoCreatedFileName } from '../utils/helpers.js';
 import { ensureTauriApi } from '../core/tauri.js';
-import { updateEditorMetrics, applyWordWrap, applyLineNumbers, applyRuler, applyIndentGuides, applyInvisibleCharacters, applyIndent, applyAutoIndent, applyAutoCloseBrackets } from './editor.js';
+import { updateEditorMetrics, applyWordWrap, applyLineNumbers, applyRuler, applyIndentGuides, applyInvisibleCharacters, applyIndent, applyAutoIndent, applyAutoCloseBrackets, applyReadOnly } from './editor.js';
 import { autoSave, shouldDeleteEmptyFile, persistTabWithRecovery } from '../core/fileSystem.js';
 import { getContent, setContent, getSelection, setSelection, focusEditor, createTabState, getEditorState, setEditorState } from './codemirror.js';
 
@@ -22,11 +22,14 @@ export function formatTabDisplayName(fileName) {
     }
 
     let displayName = '';
-    if (isAutoCreatedFileName(fileName)) {
-        const match = fileName.match(/^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})(?:_(\d+))?\.nctx$/);
+    const isReadOnlyPrefixed = typeof fileName === 'string' && fileName.startsWith('@');
+    const bareFileName = isReadOnlyPrefixed ? fileName.slice(1) : fileName;
+
+    if (isAutoCreatedFileName(bareFileName)) {
+        const match = bareFileName.match(/^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})(?:_(\d+))?\.nctx$/);
         if (match) {
             const [_, year, month, day, hour, min, sec, index] = match;
-            displayName = `${year}/${month}/${day} ${hour}:${min}:${sec}`;
+            displayName = `${isReadOnlyPrefixed ? '@' : ''}${year}/${month}/${day} ${hour}:${min}:${sec}`;
             if (index) {
                 const numIdx = parseInt(index, 10);
                 displayName += `-${numIdx}`;
@@ -62,7 +65,9 @@ export function updateTabStatus(tab, state = null, statusType = 'normal') {
 
     let targetState = state;
     if (!targetState) {
-        if (tab.isSaving) {
+        if (tab.isReadOnly) {
+            targetState = t('tabs.state.readOnly');
+        } else if (tab.isSaving) {
             targetState = t('tabs.state.saving');
         } else if (tab.isDirty) {
             targetState = t('tabs.state.editing');
@@ -126,6 +131,7 @@ export async function createNewTab() {
             invisibleCharacters: appState.invisibleCharacters,
             rulerMarkers: [],
             isDirty: false,
+            isReadOnly: false,
             isSaving: false,
             savePromise: null,
             createdTimestamp: '',
@@ -179,12 +185,14 @@ export async function switchTab(tabId) {
                     indentGuides: indentGuidesState,
                     invisibleCharacters: invisibleCharactersState,
                     tabBehavior: appState.tabBehavior,
-                    autoCloseBrackets: appState.autoCloseBrackets
+                    autoCloseBrackets: appState.autoCloseBrackets,
+                    readOnly: !!tab.isReadOnly
                 });
             }
             setEditorState(tab.editorState);
             focusEditor();
 
+            applyReadOnly(!!tab.isReadOnly);
             applyWordWrap(wrapState);
             applyLineNumbers(lineNumbersState);
             applyRuler(rulerState);
@@ -248,6 +256,9 @@ export function renderTabs() {
         nameEl.className = 'tab-name';
         if (tab.isDirty) {
             nameEl.classList.add('dirty');
+        }
+        if (tab.isReadOnly) {
+            nameEl.classList.add('read-only');
         }
         nameEl.textContent = formatTabDisplayName(tab.fileName);
 
