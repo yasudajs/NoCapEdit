@@ -186,6 +186,7 @@ pub fn get_settings() -> SettingsResponse {
         ruler: settings.ruler,
         indent_guides: settings.indent_guides,
         invisible_characters: settings.invisible_characters,
+        eof_marker: settings.eof_marker,
         auto_indent: settings.auto_indent,
         auto_close_brackets: settings.auto_close_brackets,
         file_organization: settings.file_organization,

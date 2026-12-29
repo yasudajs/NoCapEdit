@@ -44,6 +44,8 @@ pub struct AppSettings {
     pub indent_guides: bool,
     #[serde(default = "default_invisible_characters")]
     pub invisible_characters: bool,
+    #[serde(default = "default_eof_marker")]
+    pub eof_marker: bool,
     #[serde(default = "default_auto_indent")]
     pub auto_indent: bool,
     #[serde(default = "default_auto_close_brackets")]
@@ -261,6 +263,10 @@ fn default_invisible_characters() -> bool {
     false
 }
 
+fn default_eof_marker() -> bool {
+    true
+}
+
 fn default_auto_indent() -> bool {
     true
 }
@@ -312,6 +318,7 @@ pub struct SettingsResponse {
     pub ruler: bool,
     pub indent_guides: bool,
     pub invisible_characters: bool,
+    pub eof_marker: bool,
     pub auto_indent: bool,
     pub auto_close_brackets: bool,
     pub file_organization: bool,
@@ -395,6 +402,7 @@ impl Default for AppSettings {
             ruler: default_ruler(),
             indent_guides: default_indent_guides(),
             invisible_characters: default_invisible_characters(),
+            eof_marker: default_eof_marker(),
             auto_indent: default_auto_indent(),
             auto_close_brackets: default_auto_close_brackets(),
             file_organization: DEFAULT_FILE_ORGANIZATION,
@@ -496,6 +504,23 @@ mod tests {
         let json_true = r#"{"home_folder":"C:\\temp","invisible_characters":true}"#;
         let parsed_true: AppSettings = serde_json::from_str(json_true).unwrap();
         assert_eq!(parsed_true.invisible_characters, true);
+    }
+
+    #[test]
+    fn test_eof_marker_default_and_deserialize() {
+        // デフォルト値は true
+        let s = AppSettings::default();
+        assert_eq!(s.eof_marker, true);
+
+        // JSONからeof_markerが欠落していてもtrueにフォールバック
+        let json_missing = r#"{"home_folder":"C:\\temp"}"#;
+        let parsed: AppSettings = serde_json::from_str(json_missing).unwrap();
+        assert_eq!(parsed.eof_marker, true);
+
+        // JSONでfalseが指定されている場合はfalseとしてパース
+        let json_false = r#"{"home_folder":"C:\\temp","eof_marker":false}"#;
+        let parsed_false: AppSettings = serde_json::from_str(json_false).unwrap();
+        assert_eq!(parsed_false.eof_marker, false);
     }
 
     #[test]
