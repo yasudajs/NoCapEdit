@@ -55,6 +55,10 @@
 
     /* 不可視文字 (空白・タブ・改行記号) */
     --invisible-char-color: rgba(255, 255, 255, 0.22);
+
+    /* 読み取り専用モード */
+    --tab-readonly-color: #f28b82;
+    --editor-readonly-color: #8e939b;
 }
 
 body.light-theme {
@@ -92,6 +96,10 @@ body.light-theme {
 
     /* 不可視文字 (空白・タブ・改行記号) */
     --invisible-char-color: rgba(0, 0, 0, 0.13);
+
+    /* 読み取り専用モード */
+    --tab-readonly-color: #c92a42;
+    --editor-readonly-color: #767676;
 }
 
 body.soft-dark-theme {
@@ -127,6 +135,10 @@ body.soft-dark-theme {
 
     /* 不可視文字 (空白・タブ・改行記号) */
     --invisible-char-color: rgba(255, 255, 255, 0.15);
+
+    /* 読み取り専用モード */
+    --tab-readonly-color: #f28b82;
+    --editor-readonly-color: #8c929c;
 }
 
 body {
@@ -226,6 +238,12 @@ body {
     overflow: hidden;
     text-overflow: ellipsis;
     max-width: 150px;
+}
+
+.tab-name.read-only,
+.tab:hover .tab-name.read-only,
+.tab.active .tab-name.read-only {
+    color: var(--tab-readonly-color);
 }
 
 .tab-close {
@@ -868,6 +886,11 @@ body.ruler-marker-dragging * {
     caret-color: var(--accent);
 }
 
+.editor.read-only-mode .cm-content,
+.editor.read-only-mode .cm-content * {
+    color: var(--editor-readonly-color) !important;
+}
+
 .editor .cm-line {
     padding: 0 var(--cm-line-pad-right, 16px) 0 var(--cm-line-pad-left, 16px);
 }
@@ -978,6 +1001,23 @@ body.ruler-marker-dragging * {
 
 .status-action-btn:focus-visible {
     outline: 1px solid var(--accent);
+}
+
+.status-action-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.status-action-btn:disabled:hover {
+    background-color: transparent;
+    color: var(--text-secondary);
+}
+
+.status-action-btn.read-only,
+.status-action-btn.read-only:hover,
+.status-action-btn.read-only.active {
+    color: var(--tab-readonly-color);
+    font-weight: 600;
 }
 
 .status-popup-menu {

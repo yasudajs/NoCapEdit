@@ -15,7 +15,7 @@ import {
 } from './codemirror.js';
 import { t } from '../../i18n.js';
 import { updateEditorMetrics } from './editor.js';
-import { updateStatus } from './tabs.js';
+import { updateStatus, getCurrentTab } from './tabs.js';
 import { closeGoto } from './gotoLine.js';
 
 let elements = {
@@ -94,6 +94,11 @@ export function openFind() {
  * 検索・置換パネルを開く (Ctrl+H)
  */
 export function openReplace() {
+    const currentTab = getCurrentTab();
+    if (currentTab && currentTab.isReadOnly) {
+        openFind();
+        return;
+    }
     closeGoto();
     if (!elements.widget) return;
 
@@ -243,6 +248,8 @@ export function findPrev() {
  * 単一置換 (Enter in replace input)
  */
 export function replaceOne() {
+    const currentTab = getCurrentTab();
+    if (currentTab && currentTab.isReadOnly) return;
     if (!elements.findInput || !elements.replaceInput) return;
     const query = elements.findInput.value;
     if (!query) return;
@@ -274,6 +281,8 @@ export function replaceOne() {
  * すべて置換 (Alt+A)
  */
 export function replaceAll() {
+    const currentTab = getCurrentTab();
+    if (currentTab && currentTab.isReadOnly) return;
     if (!elements.findInput || !elements.replaceInput) return;
     const query = elements.findInput.value;
     if (!query) return;
@@ -395,7 +404,20 @@ function setupEventListeners() {
     // タブ切り替え時に検索マッチを同期
     window.addEventListener('tab-switched', () => {
         if (isFindWidgetOpen()) {
+            const currentTab = getCurrentTab();
+            if (currentTab && currentTab.isReadOnly && elements.replaceRow) {
+                elements.replaceRow.classList.add('hidden');
+            }
             updateMatches(false);
+        }
+    });
+
+    window.addEventListener('tab-readonly-changed', () => {
+        if (isFindWidgetOpen()) {
+            const currentTab = getCurrentTab();
+            if (currentTab && currentTab.isReadOnly && elements.replaceRow) {
+                elements.replaceRow.classList.add('hidden');
+            }
         }
     });
 }

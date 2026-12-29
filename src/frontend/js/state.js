@@ -102,6 +102,8 @@ export const elements = {
     statusEolBtn: null,
     statusEncodingSep: null,
     statusEncodingBtn: null,
+    statusReadOnlySep: null,
+    statusReadOnlyBtn: null,
     statusPopupMenu: null,
     settingsDialog: null,
     homeFolderInput: null,

@@ -2,9 +2,9 @@ import { t } from '../../i18n.js';
 import { appState, FILE_EXT_NCTX, AUTOSAVE_DELAY_MS } from '../state.js';
 import { invoke, openDialog, saveDialog, appWindow, ensureTauriApi } from './tauri.js';
 import { updateStatus, updateTabStatus, renderTabs, switchTab, createNewTab } from '../ui/tabs.js';
-import { syncCurrentEditorToState, updateEditorMetrics } from '../ui/editor.js';
+import { syncCurrentEditorToState, updateEditorMetrics, applyReadOnly } from '../ui/editor.js';
 import { createTabState, getLanguageSupport, updateLanguageForFileName, getEditorView, setEditorState } from '../ui/codemirror.js';
-import { getFileNameFromPath, isAutoCreatedFileName, generateTimestamp, generateTabId } from '../utils/helpers.js';
+import { getFileNameFromPath, isAutoCreatedFileName, isReadOnlyFileName, toggleReadOnlyFileName, isPathInsideFolder, generateTimestamp, generateTabId } from '../utils/helpers.js';
 import { showSaveErrorDialog, showAlertDialog, showConfirmDialog } from '../ui/dialogs.js';
 
 let isSaveAsRunning = false;
@@ -77,7 +77,7 @@ function scheduleAutoSaveIfNeeded(tab) {
 }
 
 export async function changeTabEol(tab, newEol) {
-    if (!tab || !newEol) return;
+    if (!tab || !newEol || tab.isReadOnly) return;
     if (tab.eol === newEol) return;
 
     syncCurrentEditorToState();
@@ -90,7 +90,7 @@ export async function changeTabEol(tab, newEol) {
 }
 
 export async function changeTabEncoding(tab, newEncoding) {
-    if (!tab || !newEncoding) return;
+    if (!tab || !newEncoding || tab.isReadOnly) return;
     if (tab.encoding === newEncoding) return;
 
     syncCurrentEditorToState();
@@ -147,6 +147,7 @@ export async function reopenTabWithEncoding(tab, newEncoding) {
             invisibleCharacters: tab.invisibleCharacters !== undefined ? tab.invisibleCharacters : appState.invisibleCharacters,
             tabBehavior: appState.tabBehavior,
             autoCloseBrackets: appState.autoCloseBrackets,
+            readOnly: !!tab.isReadOnly,
             languageSupport,
         });
 
@@ -287,13 +288,20 @@ export async function saveTabAs(tab) {
             tab.encoding = selectedEncoding;
             tab.eol = selectedEol;
             tab.isDirty = false;
+            tab.isReadOnly = isReadOnlyFileName(tab.fileName);
             tab.autoSaveBlockedSignature = null;
             renderTabs();
             if (tab.id === appState.currentTab) {
+                applyReadOnly(tab.isReadOnly);
                 await updateLanguageForFileName(getEditorView(), tab.fileName);
                 updateEditorMetrics();
+                window.dispatchEvent(new CustomEvent('tab-readonly-changed'));
             }
-            updateStatus(t('fs.status.savedAs', { fileName: tab.fileName }), 'saved', true);
+            if (tab.isReadOnly) {
+                updateTabStatus(tab);
+            } else {
+                updateStatus(t('fs.status.savedAs', { fileName: tab.fileName }), 'saved', true);
+            }
         } finally {
             tab.isSaving = false;
             tab.savePromise = null;
@@ -468,7 +476,7 @@ export async function autoSave() {
     if (!appState.currentTab) return;
 
     const tab = appState.tabs.find(t => t.id === appState.currentTab);
-    if (!tab || !tab.isDirty) return;
+    if (!tab || !tab.isDirty || tab.isReadOnly) return;
 
     const isFirstSave = !tab.filePath;
 
@@ -507,6 +515,10 @@ export async function triggerManualSave() {
 
     const tab = appState.tabs.find(t => t.id === appState.currentTab);
     if (!tab) return;
+    if (tab.isReadOnly) {
+        updateTabStatus(tab);
+        return;
+    }
 
     const isFirstSave = !tab.filePath;
 
@@ -553,6 +565,10 @@ export async function triggerManualSaveAs() {
 
     const tab = appState.tabs.find(t => t.id === appState.currentTab);
     if (!tab) return;
+    if (tab.isReadOnly) {
+        updateTabStatus(tab);
+        return;
+    }
 
     isSaveAsRunning = true;
     try {
@@ -606,6 +622,7 @@ export async function openExistingFile(filePath, suppressStatus = false) {
         const encoding = (res && typeof res === 'object' && res.encoding) ? res.encoding : (appState.defaultEncoding || 'UTF-8');
         const eol = (res && typeof res === 'object' && res.eol) ? res.eol : (appState.defaultEol || 'CRLF');
         const fileName = getFileNameFromPath(filePath);
+        const isReadOnly = isReadOnlyFileName(fileName);
         const languageSupport = await getLanguageSupport(fileName);
 
         const editorState = createTabState(content, {
@@ -615,6 +632,7 @@ export async function openExistingFile(filePath, suppressStatus = false) {
             invisibleCharacters: appState.invisibleCharacters,
             tabBehavior: appState.tabBehavior,
             autoCloseBrackets: appState.autoCloseBrackets,
+            readOnly: isReadOnly,
             languageSupport: languageSupport,
         });
 
@@ -639,6 +657,7 @@ export async function openExistingFile(filePath, suppressStatus = false) {
             firstTab.invisibleCharacters = appState.invisibleCharacters;
             firstTab.rulerMarkers = [];
             firstTab.isDirty = false;
+            firstTab.isReadOnly = isReadOnly;
             firstTab.isSaving = false;
             firstTab.savePromise = null;
             firstTab.createdTimestamp = '';
@@ -661,6 +680,7 @@ export async function openExistingFile(filePath, suppressStatus = false) {
                 invisibleCharacters: appState.invisibleCharacters,
                 rulerMarkers: [],
                 isDirty: false,
+                isReadOnly: isReadOnly,
                 isSaving: false,
                 savePromise: null,
                 createdTimestamp: '',
@@ -671,7 +691,7 @@ export async function openExistingFile(filePath, suppressStatus = false) {
             renderTabs();
         }
 
-        if (!suppressStatus) {
+        if (!suppressStatus && !isReadOnly) {
             updateStatus(t('fs.status.opened', { fileName }), 'saved');
         }
         return true;
@@ -839,6 +859,126 @@ export async function promptAndOrganizeExistingFiles(homeFolder) {
         await showAlertDialog(
             t('fs.organize.errorFailed', { error: error?.message || error })
         );
+    }
+}
+
+let isTogglingReadOnly = false;
+
+export async function toggleTabReadOnly(targetReadOnly = null) {
+    if (isTogglingReadOnly) return;
+    if (!appState.currentTab) return;
+
+    const tab = appState.tabs.find(t => t.id === appState.currentTab);
+    if (!tab) return;
+
+    if (!tab.filePath) {
+        updateStatus(t('status.readOnly.unsavedBlocked'), 'error', true);
+        return;
+    }
+
+    const nextReadOnly = targetReadOnly !== null ? !!targetReadOnly : !tab.isReadOnly;
+    if (nextReadOnly === !!tab.isReadOnly) {
+        return;
+    }
+
+    if (!ensureTauriApi()) return;
+
+    isTogglingReadOnly = true;
+    try {
+        syncCurrentEditorToState();
+
+        if (tab.isDirty && !tab.isReadOnly) {
+            clearTimeout(appState.autosaveTimer);
+            const saved = await saveTabIfDirty(tab);
+            if (!saved || (typeof saved === 'object' && saved.abortedByUnmappable)) {
+                return;
+            }
+        }
+
+        const newFileName = toggleReadOnlyFileName(tab.fileName, nextReadOnly);
+        if (!newFileName || newFileName === tab.fileName) {
+            return;
+        }
+
+        const lastSepIdx = Math.max(tab.filePath.lastIndexOf('\\'), tab.filePath.lastIndexOf('/'));
+        const parentDir = lastSepIdx >= 0 ? tab.filePath.slice(0, lastSepIdx + 1) : '';
+        const newPath = `${parentDir}${newFileName}`;
+
+        const normalizedNew = newPath.replace(/\\/g, '/').toLowerCase();
+        const duplicateTab = appState.tabs.find(
+            (other) => other.id !== tab.id && other.filePath && other.filePath.replace(/\\/g, '/').toLowerCase() === normalizedNew
+        );
+        if (duplicateTab) {
+            const wantSaveAs = await showConfirmDialog(
+                t('fs.readOnly.conflictMessage', { fileName: newFileName }),
+                {
+                    title: t('fs.readOnly.conflictTitle'),
+                    okText: t('fs.readOnly.conflictSaveAs'),
+                    cancelText: t('fs.readOnly.cancel'),
+                }
+            );
+            if (wantSaveAs) {
+                await saveTabAs(tab);
+            }
+            return;
+        }
+
+        if (!isPathInsideFolder(tab.filePath, appState.homeFolder)) {
+            const confirmedOutside = await showConfirmDialog(
+                t(nextReadOnly ? 'fs.readOnly.outsideHomeEnableMessage' : 'fs.readOnly.outsideHomeDisableMessage'),
+                {
+                    title: t('fs.readOnly.outsideHomeTitle'),
+                    okText: t(nextReadOnly ? 'fs.readOnly.outsideHomeEnableOk' : 'fs.readOnly.outsideHomeDisableOk'),
+                    cancelText: t('fs.readOnly.cancel'),
+                }
+            );
+            if (!confirmedOutside) {
+                return;
+            }
+        }
+
+        try {
+            await invoke('rename_text_file', {
+                oldPath: tab.filePath,
+                newPath: newPath,
+            });
+        } catch (renameErr) {
+            const errStr = typeof renameErr === 'string' ? renameErr : (renameErr?.message || String(renameErr));
+            if (errStr === 'fs.error.targetAlreadyExists') {
+                const wantSaveAs = await showConfirmDialog(
+                    t('fs.readOnly.conflictMessage', { fileName: newFileName }),
+                    {
+                        title: t('fs.readOnly.conflictTitle'),
+                        okText: t('fs.readOnly.conflictSaveAs'),
+                        cancelText: t('fs.readOnly.cancel'),
+                    }
+                );
+                if (wantSaveAs) {
+                    await saveTabAs(tab);
+                }
+                return;
+            }
+            const translated = t(errStr);
+            const displayErr = (translated && translated !== errStr) ? translated : errStr;
+            await showAlertDialog(t('fs.readOnly.renameFailed', { error: displayErr }));
+            return;
+        }
+
+        tab.filePath = newPath;
+        tab.fileName = newFileName;
+        tab.isReadOnly = nextReadOnly;
+        tab.isDirty = false;
+
+        if (tab.id === appState.currentTab) {
+            applyReadOnly(tab.isReadOnly);
+            await updateLanguageForFileName(getEditorView(), tab.fileName);
+            updateEditorMetrics();
+            window.dispatchEvent(new CustomEvent('tab-readonly-changed'));
+        }
+        renderTabs();
+        updateTabStatus(tab);
+    } finally {
+        isTogglingReadOnly = false;
     }
 }
 
