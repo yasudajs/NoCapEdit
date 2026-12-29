@@ -38,8 +38,42 @@ export const indentGuidesCompartment = new Compartment();
 export const invisibleCharsCompartment = new Compartment();
 export const eofMarkerCompartment = new Compartment();
 
+let cachedCursorHeightKey = '';
+let cachedCursorHeight = 0;
+
 /**
- * 直前文字の大きさや[EOF]サイズに左右されず、常に行の高さに一致するカーソルを描画するレイヤー
+ * 現在のエディタフォントに対するテキスト選択ボックスの高さ（line-height: normal 基準）を計測・キャッシュする
+ * @param {EditorView} view
+ * @returns {number}
+ */
+function measureTextCursorHeight(view) {
+    const style = window.getComputedStyle(view.contentDOM);
+    const key = `${style.fontFamily}|${style.fontSize}`;
+    if (key === cachedCursorHeightKey && cachedCursorHeight > 0) {
+        return cachedCursorHeight;
+    }
+
+    const probe = document.createElement('span');
+    probe.textContent = 'あAg';
+    probe.style.position = 'absolute';
+    probe.style.visibility = 'hidden';
+    probe.style.pointerEvents = 'none';
+    probe.style.whiteSpace = 'pre';
+    probe.style.lineHeight = 'normal';
+    probe.style.fontFamily = style.fontFamily;
+    probe.style.fontSize = style.fontSize;
+    view.contentDOM.appendChild(probe);
+    const h = probe.getBoundingClientRect().height;
+    probe.remove();
+
+    const fontSize = parseFloat(style.fontSize) || 20;
+    cachedCursorHeight = h > 0 ? h : Math.round(fontSize * 1.25);
+    cachedCursorHeightKey = key;
+    return cachedCursorHeight;
+}
+
+/**
+ * 直前文字の大きさや[EOF]サイズに左右されず、常に範囲選択時と同じテキスト高さに一致するカーソルを描画するレイヤー
  */
 const fixedCursorLayer = layer({
     above: true,
@@ -49,6 +83,7 @@ const fixedCursorLayer = layer({
         const scrollRect = view.scrollDOM.getBoundingClientRect();
         const baseLeft = scrollRect.left - view.scrollDOM.scrollLeft * view.scaleX;
         const baseTop = scrollRect.top - view.scrollDOM.scrollTop * view.scaleY;
+        const textHeight = measureTextCursorHeight(view);
 
         for (const r of state.selection.ranges) {
             const prim = r === state.selection.main;
@@ -64,9 +99,11 @@ const fixedCursorLayer = layer({
             const midY = (pos.top + pos.bottom) / 2;
             const rowIndex = Math.max(0, Math.min(rowCount - 1, Math.floor((midY - blockTopViewport) / rowHeight)));
 
+            const cursorHeight = Math.min(rowHeight, textHeight);
+            const rowTopViewport = blockTopViewport + rowIndex * rowHeight;
             const left = pos.left - baseLeft;
-            const top = (blockTopViewport + rowIndex * rowHeight) - baseTop;
-            cursors.push(new RectangleMarker(className, left, top, null, rowHeight));
+            const top = (rowTopViewport + (rowHeight - cursorHeight) / 2) - baseTop;
+            cursors.push(new RectangleMarker(className, left, top, null, cursorHeight));
         }
         return cursors;
     },

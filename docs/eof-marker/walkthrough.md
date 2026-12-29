@@ -11,7 +11,7 @@
 ### フロントエンド (JS / HTML / CSS)
 - `src/frontend/js/ui/codemirror.js`:
   - `EofWidget`、`eofMarkerPlugin`（`ViewPlugin`）、`eofMarkerCompartment`、`updateEofMarker` を実装しました。
-  - `EofWidget` は外側ラッパー（行高・フォントサイズ継承）と内側テキスト（`0.68em`）の二層構造とし、さらに常に行の高さに一致するカーソルを描画する `fixedCursorLayer` を導入することで、`[EOF]` 直前や大文字・小文字・日本語文字など直前文字の違いによってカーソル高さが変動しないように統一しました。
+  - `EofWidget` は外側ラッパー（行高・フォントサイズ継承）と内側テキスト（`0.68em`）の二層構造とし、さらに `fixedCursorLayer`（`measureTextCursorHeight` による範囲選択時のテキスト高さ基準）を導入することで、`[EOF]` 直前や大文字・小文字・日本語文字・空行・行間設定にかかわらず、カーソル高さが常に範囲選択と同じ一定の高さになるよう統一しました。
   - `doc.length === 0`（空ファイル）のときは `[EOF]` を描画せず、既存の「入力準備完了」プレースホルダーを維持します。1文字以上入力されると `doc.length` 位置に `[EOF]` を描画します。
   - `editorView.dom` の `.has-eof-marker` クラスと連動し、折り返し有効時は `--cm-line-pad-right: max(16px, 2.8em)` を適用して `[EOF]` の見切れを防ぎます。
 - `src/frontend/style.css`:
