@@ -77,9 +77,10 @@ const fixedCursorLayer = layer({
         return update.docChanged || update.selectionSet || update.geometryChanged || update.viewportChanged;
     },
     mount(dom) {
+        dom.classList.add('cm-cursorLayer');
         dom.style.animationDuration = '1200ms';
     },
-    class: 'cm-cursorLayer cm-fixed-cursor-layer'
+    class: 'cm-fixed-cursor-layer'
 });
 export const indentCompartment = new Compartment();
 export const closeBracketsCompartment = new Compartment();
