@@ -3,7 +3,7 @@ import { appState, elements, initElements } from './state.js';
 import { invoke, appWindow, listen, ensureTauriApi } from './core/tauri.js';
 import { createNewTab, updateStatus, renderTabs, setupTabScrollWheel } from './ui/tabs.js';
 import { openExistingFile, openFiles, persistAllTabsBeforeExit } from './core/fileSystem.js';
-import { updateEditorMetrics, onEditorInput, applyFontSize, applyLineHeight, applyWordWrap, applyLineNumbers, applyRuler, applyIndentGuides, applyInvisibleCharacters, applyAutoIndent, applyAutoCloseBrackets, resyncEditorPosition } from './ui/editor.js';
+import { updateEditorMetrics, onEditorInput, applyFontSize, applyLineHeight, applyWordWrap, applyLineNumbers, applyRuler, applyIndentGuides, applyInvisibleCharacters, applyEofMarker, applyAutoIndent, applyAutoCloseBrackets, resyncEditorPosition } from './ui/editor.js';
 import { initCodeMirror } from './ui/codemirror.js';
 import { initRuler, syncRulerScroll } from './ui/ruler.js';
 import { toggleSettingsDialog, closeSettingsDialog, openSettingsDialog, onThemeChange, onFontFamilyChange, saveSettings, setupSettingsNavigation } from './ui/settings.js';
@@ -85,6 +85,7 @@ async function init() {
         appState.ruler = settings.ruler !== undefined ? settings.ruler : false;
         appState.indentGuides = settings.indent_guides !== undefined ? settings.indent_guides : false;
         appState.invisibleCharacters = settings.invisible_characters !== undefined ? settings.invisible_characters : false;
+        appState.eofMarker = settings.eof_marker !== undefined ? settings.eof_marker : true;
         appState.autoIndent = settings.auto_indent !== undefined ? settings.auto_indent : true;
         appState.autoCloseBrackets = settings.auto_close_brackets !== undefined ? settings.auto_close_brackets : true;
         appState.fileOrganization = settings.file_organization !== undefined ? settings.file_organization : false;
@@ -134,6 +135,9 @@ async function init() {
         if (elements.invisibleCharactersSelectModal) {
             elements.invisibleCharactersSelectModal.value = String(appState.invisibleCharacters);
         }
+        if (elements.eofMarkerSelectModal) {
+            elements.eofMarkerSelectModal.value = String(appState.eofMarker);
+        }
         if (elements.fileOrganizationSelectModal) {
             elements.fileOrganizationSelectModal.value = String(appState.fileOrganization);
         }
@@ -164,6 +168,7 @@ async function init() {
         applyRuler(appState.ruler);
         applyIndentGuides(appState.indentGuides);
         applyInvisibleCharacters(appState.invisibleCharacters);
+        applyEofMarker(appState.eofMarker);
         applyAutoIndent(appState.autoIndent);
         applyAutoCloseBrackets(appState.autoCloseBrackets);
 
@@ -178,6 +183,7 @@ async function init() {
                 lineNumbers: appState.lineNumbers,
                 indentGuides: appState.indentGuides,
                 invisibleCharacters: appState.invisibleCharacters,
+                eofMarker: appState.eofMarker,
                 tabBehavior: appState.tabBehavior,
                 autoIndent: appState.autoIndent,
                 autoCloseBrackets: appState.autoCloseBrackets,
@@ -325,6 +331,11 @@ function setupUIEventListeners() {
     }
     if (elements.invisibleCharactersSelectModal) {
         elements.invisibleCharactersSelectModal.addEventListener('change', async (e) => {
+            await saveSettings();
+        });
+    }
+    if (elements.eofMarkerSelectModal) {
+        elements.eofMarkerSelectModal.addEventListener('change', async () => {
             await saveSettings();
         });
     }

@@ -36,6 +36,7 @@ export const wrapCompartment = new Compartment();
 export const lineNumbersCompartment = new Compartment();
 export const indentGuidesCompartment = new Compartment();
 export const invisibleCharsCompartment = new Compartment();
+export const eofMarkerCompartment = new Compartment();
 export const indentCompartment = new Compartment();
 export const closeBracketsCompartment = new Compartment();
 export const themeCompartment = new Compartment();
@@ -1145,6 +1146,59 @@ export const hiddenSoftBreakPlugin = ViewPlugin.fromClass(class {
 });
 
 /**
+ * ファイル終端（[EOF]）マーカー描画用ウィジェット
+ */
+class EofWidget extends WidgetType {
+    toDOM() {
+        const span = document.createElement('span');
+        span.className = 'cm-eof-marker';
+        span.textContent = '[EOF]';
+        span.setAttribute('aria-hidden', 'true');
+        return span;
+    }
+
+    eq() {
+        return true;
+    }
+
+    ignoreEvent() {
+        return true;
+    }
+}
+
+const eofWidgetDeco = Decoration.widget({ widget: new EofWidget(), side: 1 });
+
+/**
+ * ファイル終端（[EOF]）マーカー描画用 ViewPlugin（空ファイル＝0文字のときは非表示）
+ */
+export const eofMarkerPlugin = ViewPlugin.fromClass(class {
+    constructor(view) {
+        this.decorations = this.buildDecorations(view);
+    }
+
+    update(update) {
+        if (update.docChanged || update.viewportChanged) {
+            this.decorations = this.buildDecorations(update.view);
+        }
+    }
+
+    buildDecorations(view) {
+        const doc = view.state.doc;
+        if (doc.length === 0) return Decoration.none;
+
+        const docEnd = doc.length;
+        for (const { from, to } of view.visibleRanges) {
+            if (docEnd >= from && docEnd <= to) {
+                return Decoration.set([eofWidgetDeco.range(docEnd)]);
+            }
+        }
+        return Decoration.none;
+    }
+}, {
+    decorations: v => v.decorations
+});
+
+/**
  * 行末マーカー（U+000B）の後ろに単一カーソルが入り込まないよう補正する TransactionFilter
  */
 const softBreakCursorFilter = EditorState.transactionFilter.of(tr => {
@@ -1304,6 +1358,9 @@ export const baseTheme = EditorView.theme({
     },
     ".cm-lineWrapping .cm-line": {
         "--cm-line-pad-right": "max(16px, 1.2em)",
+    },
+    "&.has-eof-marker .cm-lineWrapping .cm-line": {
+        "--cm-line-pad-right": "max(16px, 2.8em)",
     },
     ".cm-indent-guides": {
         position: "absolute",
@@ -1483,6 +1540,7 @@ export function getDefaultExtensions(options = {}) {
     const lineNumbersEnabled = options.lineNumbers !== undefined ? options.lineNumbers : false;
     const indentGuidesEnabled = options.indentGuides !== undefined ? options.indentGuides : false;
     const invisibleCharsEnabled = options.invisibleCharacters !== undefined ? options.invisibleCharacters : false;
+    const eofMarkerEnabled = options.eofMarker !== undefined ? options.eofMarker : true;
     const closeBracketsEnabled = options.autoCloseBrackets !== undefined ? options.autoCloseBrackets : autoCloseBracketsEnabled;
     const tabBehavior = options.tabBehavior || 'tab4';
     const languageSupport = options.languageSupport || [];
@@ -1510,6 +1568,7 @@ export function getDefaultExtensions(options = {}) {
         lineNumbersCompartment.of(lineNumbersEnabled ? lineNumbers() : []),
         indentGuidesCompartment.of(indentGuidesEnabled ? indentGuidesPlugin : []),
         invisibleCharsCompartment.of(invisibleCharsEnabled ? invisibleCharactersPlugin : hiddenSoftBreakPlugin),
+        eofMarkerCompartment.of(eofMarkerEnabled ? eofMarkerPlugin : []),
         softBreakCursorFilter,
         softBreakClipboardHandlers,
         indentCompartment.of(getIndentExtension(tabBehavior)),
@@ -1603,6 +1662,7 @@ export function initCodeMirror(parentEl, options = {}) {
         lineNumbers: options.lineNumbers,
         indentGuides: options.indentGuides,
         invisibleCharacters: options.invisibleCharacters,
+        eofMarker: options.eofMarker,
         tabBehavior: options.tabBehavior,
         autoCloseBrackets: options.autoCloseBrackets,
     });
@@ -1630,6 +1690,9 @@ export function initCodeMirror(parentEl, options = {}) {
     if (parentEl) {
         parentEl.classList.toggle('has-line-numbers', initialLineNumbers);
     }
+
+    const initialEofMarker = options.eofMarker !== undefined ? options.eofMarker : true;
+    editorView.dom.classList.toggle('has-eof-marker', !!initialEofMarker);
 
     return editorView;
 }
@@ -1721,6 +1784,20 @@ export function updateInvisibleCharacters(enable) {
     editorView.dispatch({
         effects: invisibleCharsCompartment.reconfigure(enable ? invisibleCharactersPlugin : hiddenSoftBreakPlugin)
     });
+}
+
+/**
+ * ファイル終端（EOF）マーカーの動的更新
+ * @param {boolean} enable
+ */
+export function updateEofMarker(enable) {
+    if (!editorView) return;
+    editorView.dispatch({
+        effects: eofMarkerCompartment.reconfigure(enable ? eofMarkerPlugin : [])
+    });
+    if (editorView.dom) {
+        editorView.dom.classList.toggle('has-eof-marker', !!enable);
+    }
 }
 
 /**

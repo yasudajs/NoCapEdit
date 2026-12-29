@@ -56,6 +56,9 @@
     /* 不可視文字 (空白・タブ・改行記号) */
     --invisible-char-color: rgba(255, 255, 255, 0.22);
 
+    /* ファイル終端 (EOF) マーカー */
+    --eof-marker-color: rgba(90, 180, 230, 0.72);
+
     /* 読み取り専用モード */
     --tab-readonly-color: #f28b82;
     --editor-readonly-color: #8e939b;
@@ -97,6 +100,9 @@ body.light-theme {
     /* 不可視文字 (空白・タブ・改行記号) */
     --invisible-char-color: rgba(0, 0, 0, 0.13);
 
+    /* ファイル終端 (EOF) マーカー */
+    --eof-marker-color: rgba(0, 119, 182, 0.65);
+
     /* 読み取り専用モード */
     --tab-readonly-color: #c92a42;
     --editor-readonly-color: #767676;
@@ -135,6 +141,9 @@ body.soft-dark-theme {
 
     /* 不可視文字 (空白・タブ・改行記号) */
     --invisible-char-color: rgba(255, 255, 255, 0.15);
+
+    /* ファイル終端 (EOF) マーカー */
+    --eof-marker-color: rgba(90, 180, 230, 0.72);
 
     /* 読み取り専用モード */
     --tab-readonly-color: #f28b82;
@@ -808,6 +817,29 @@ body.ruler-marker-dragging * {
     overflow: hidden;
     user-select: none;
     pointer-events: none;
+}
+
+/* ファイル終端 (EOF) マーカー */
+.cm-eof-marker {
+    color: var(--eof-marker-color);
+    user-select: none;
+    pointer-events: none;
+    margin-left: 3px;
+    font-size: 0.68em;
+    line-height: 1;
+    display: inline-block;
+    vertical-align: baseline;
+}
+
+/* 折り返し有効時はレイアウト幅を0にし、[EOF]単独での折り返しを防止する */
+.cm-lineWrapping .cm-eof-marker {
+    width: 0;
+    margin-left: 0;
+    padding: 0;
+    overflow: visible;
+    white-space: nowrap;
+    position: relative;
+    left: 3px;
 }
 
 /* テキストエディタコンテナ */

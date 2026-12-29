@@ -2,7 +2,7 @@ import { t } from '../../i18n.js';
 import { appState, elements, savedEditorCursor, setSavedEditorCursor, DEFAULT_MONOSPACE_FONTS } from '../state.js';
 import { invoke, openDialog, ensureTauriApi, appWindow, emit } from '../core/tauri.js';
 import { updateStatus, renderTabs, createNewTab, getCurrentTab, updateTabStatus } from './tabs.js';
-import { updateEditorMetrics, applyWordWrap, applyLineNumbers, applyRuler, applyIndentGuides, applyInvisibleCharacters, applyAutoIndent, applyAutoCloseBrackets, applyFontSize, applyLineHeight } from './editor.js';
+import { updateEditorMetrics, applyWordWrap, applyLineNumbers, applyRuler, applyIndentGuides, applyInvisibleCharacters, applyEofMarker, applyAutoIndent, applyAutoCloseBrackets, applyFontSize, applyLineHeight } from './editor.js';
 import { getSelection, setSelection, focusEditor, updateIndent } from './codemirror.js';
 import { autoSave, shouldDeleteEmptyFile, promptAndOrganizeExistingFiles } from '../core/fileSystem.js';
 import { applyThemeUI, applyFontFamily } from './theme.js';
@@ -93,6 +93,9 @@ export function openSettingsDialog(isMissingFolder = false) {
     if (elements.invisibleCharactersSelectModal) {
         elements.invisibleCharactersSelectModal.value = appState.invisibleCharacters ? 'true' : 'false';
     }
+    if (elements.eofMarkerSelectModal) {
+        elements.eofMarkerSelectModal.value = appState.eofMarker !== false ? 'true' : 'false';
+    }
     if (elements.folderHint) {
         elements.folderHint.textContent = isMissingFolder
             ? t('settings.folder.hint.missing')
@@ -171,6 +174,7 @@ export function setupSettingsNavigation() {
                 elements.rulerSelectModal,
                 elements.indentGuidesSelectModal,
                 elements.invisibleCharactersSelectModal,
+                elements.eofMarkerSelectModal,
                 elements.themeSelectModal
             ].filter(el => el && !el.disabled && el.offsetParent !== null);
 
@@ -214,6 +218,7 @@ export async function saveSettings() {
     const ruler = elements.rulerSelectModal ? (elements.rulerSelectModal.value === 'true') : appState.ruler;
     const indentGuides = elements.indentGuidesSelectModal ? (elements.indentGuidesSelectModal.value === 'true') : appState.indentGuides;
     const invisibleCharacters = elements.invisibleCharactersSelectModal ? (elements.invisibleCharactersSelectModal.value === 'true') : appState.invisibleCharacters;
+    const eofMarker = elements.eofMarkerSelectModal ? (elements.eofMarkerSelectModal.value === 'true') : appState.eofMarker;
     const previousSaveMode = appState.saveMode;
     const previousHomeFolder = appState.homeFolder;
     const previousFileOrganization = appState.fileOrganization;
@@ -229,6 +234,7 @@ export async function saveSettings() {
         const rulerChanged = (appState.ruler !== ruler);
         const indentGuidesChanged = (appState.indentGuides !== indentGuides);
         const invisibleCharactersChanged = (appState.invisibleCharacters !== invisibleCharacters);
+        const eofMarkerChanged = (appState.eofMarker !== eofMarker);
 
         appState.homeFolder = homeFolder;
         appState.fileOrganization = fileOrganization;
@@ -246,6 +252,7 @@ export async function saveSettings() {
         appState.ruler = ruler;
         appState.indentGuides = indentGuides;
         appState.invisibleCharacters = invisibleCharacters;
+        appState.eofMarker = eofMarker;
         appState.autoIndent = autoIndent;
         appState.autoCloseBrackets = autoCloseBrackets;
 
@@ -265,6 +272,7 @@ export async function saveSettings() {
         if (rulerChanged) applyRuler(ruler);
         if (indentGuidesChanged) applyIndentGuides(indentGuides);
         if (invisibleCharactersChanged) applyInvisibleCharacters(invisibleCharacters);
+        if (eofMarkerChanged) applyEofMarker(eofMarker);
         applyFontSize();
         applyLineHeight();
         updateIndent(tabBehavior);
