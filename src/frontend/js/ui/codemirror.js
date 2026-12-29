@@ -1,4 +1,4 @@
-import { EditorView, keymap, placeholder as cmPlaceholder, drawSelection, dropCursor, lineNumbers, ViewPlugin, Decoration, WidgetType } from '@codemirror/view';
+import { EditorView, keymap, placeholder as cmPlaceholder, drawSelection, dropCursor, lineNumbers, ViewPlugin, Decoration, WidgetType, layer, RectangleMarker } from '@codemirror/view';
 import { EditorState, Compartment, RangeSetBuilder, Text, EditorSelection, StateField, StateEffect } from '@codemirror/state';
 import {
     defaultKeymap, history, historyKeymap,
@@ -37,6 +37,50 @@ export const lineNumbersCompartment = new Compartment();
 export const indentGuidesCompartment = new Compartment();
 export const invisibleCharsCompartment = new Compartment();
 export const eofMarkerCompartment = new Compartment();
+
+/**
+ * 直前文字の大きさや[EOF]サイズに左右されず、常に行の高さに一致するカーソルを描画するレイヤー
+ */
+const fixedCursorLayer = layer({
+    above: true,
+    markers(view) {
+        const { state } = view;
+        const cursors = [];
+        const scrollRect = view.scrollDOM.getBoundingClientRect();
+        const baseLeft = scrollRect.left - view.scrollDOM.scrollLeft * view.scaleX;
+        const baseTop = scrollRect.top - view.scrollDOM.scrollTop * view.scaleY;
+
+        for (const r of state.selection.ranges) {
+            const prim = r === state.selection.main;
+            const className = prim ? 'cm-cursor cm-cursor-primary' : 'cm-cursor cm-cursor-secondary';
+            const pos = view.coordsAtPos(r.head, r.assoc || 1);
+            if (!pos) continue;
+
+            const block = view.lineBlockAt(r.head);
+            const defaultLH = view.defaultLineHeight || Math.max(1, pos.bottom - pos.top);
+            const blockTopViewport = view.documentTop + block.top;
+            const rowCount = Math.max(1, Math.round(block.height / defaultLH));
+            const rowHeight = block.height / rowCount;
+            const midY = (pos.top + pos.bottom) / 2;
+            const rowIndex = Math.max(0, Math.min(rowCount - 1, Math.floor((midY - blockTopViewport) / rowHeight)));
+
+            const left = pos.left - baseLeft;
+            const top = (blockTopViewport + rowIndex * rowHeight) - baseTop;
+            cursors.push(new RectangleMarker(className, left, top, null, rowHeight));
+        }
+        return cursors;
+    },
+    update(update, dom) {
+        if (update.transactions.some(tr => tr.selection)) {
+            dom.style.animationName = dom.style.animationName === 'cm-blink' ? 'cm-blink2' : 'cm-blink';
+        }
+        return update.docChanged || update.selectionSet || update.geometryChanged || update.viewportChanged;
+    },
+    mount(dom) {
+        dom.style.animationDuration = '1200ms';
+    },
+    class: 'cm-cursorLayer cm-fixed-cursor-layer'
+});
 export const indentCompartment = new Compartment();
 export const closeBracketsCompartment = new Compartment();
 export const themeCompartment = new Compartment();
@@ -1150,11 +1194,15 @@ export const hiddenSoftBreakPlugin = ViewPlugin.fromClass(class {
  */
 class EofWidget extends WidgetType {
     toDOM() {
-        const span = document.createElement('span');
-        span.className = 'cm-eof-marker';
-        span.textContent = '[EOF]';
-        span.setAttribute('aria-hidden', 'true');
-        return span;
+        const wrap = document.createElement('span');
+        wrap.className = 'cm-eof-marker';
+        wrap.setAttribute('aria-hidden', 'true');
+
+        const text = document.createElement('span');
+        text.className = 'cm-eof-marker-text';
+        text.textContent = '[EOF]';
+        wrap.appendChild(text);
+        return wrap;
     }
 
     eq() {
@@ -1550,6 +1598,7 @@ export function getDefaultExtensions(options = {}) {
         EditorState.allowMultipleSelections.of(true),
         columnSelectionField,
         drawSelection(),
+        fixedCursorLayer,
         dropCursor(),
         visualRectangularSelection(
             (e) => e.button === 0 && e.ctrlKey && e.shiftKey && e.altKey && !e.metaKey

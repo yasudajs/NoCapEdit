@@ -821,10 +821,17 @@ body.ruler-marker-dragging * {
 
 /* ファイル終端 (EOF) マーカー */
 .cm-eof-marker {
-    color: var(--eof-marker-color);
     user-select: none;
     pointer-events: none;
     margin-left: 3px;
+    font-size: inherit;
+    line-height: inherit;
+    display: inline-block;
+    vertical-align: baseline;
+}
+
+.cm-eof-marker-text {
+    color: var(--eof-marker-color);
     font-size: 0.68em;
     line-height: 1;
     display: inline-block;
@@ -936,9 +943,17 @@ body.ruler-marker-dragging * {
     --cm-line-pad-right: max(16px, 1.2em);
 }
 
+.editor .cm-editor.has-eof-marker .cm-lineWrapping .cm-line {
+    --cm-line-pad-right: max(16px, 2.8em);
+}
+
 .editor .cm-cursor {
     border-left-color: var(--accent, #4daafc);
     border-left-width: 2px;
+}
+
+.editor .cm-cursorLayer:not(.cm-fixed-cursor-layer) {
+    display: none !important;
 }
 
 .editor .cm-selectionBackground {
