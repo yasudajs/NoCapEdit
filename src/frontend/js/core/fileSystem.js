@@ -565,10 +565,6 @@ export async function triggerManualSaveAs() {
 
     const tab = appState.tabs.find(t => t.id === appState.currentTab);
     if (!tab) return;
-    if (tab.isReadOnly) {
-        updateTabStatus(tab);
-        return;
-    }
 
     isSaveAsRunning = true;
     try {
