@@ -92,7 +92,8 @@ fn parse_timestamp_year_month(timestamp: &str) -> Option<(String, String)> {
 }
 
 fn parse_organizable_file_year_month(file_name: &str) -> Option<(String, String)> {
-    let stem = file_name.strip_suffix(FILE_EXTENSION)?;
+    let bare_name = file_name.strip_prefix('@').unwrap_or(file_name);
+    let stem = bare_name.strip_suffix(FILE_EXTENSION)?;
     let (ts_part, seq_part) = match stem.len() {
         15 => (stem, None),
         17..=18 => {
@@ -494,6 +495,21 @@ pub fn delete_text_file(
     if let Some(ref home) = home_folder {
         cleanup_empty_parent_dirs(&file_path, home);
     }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn rename_text_file(old_path: PathBuf, new_path: PathBuf) -> Result<(), String> {
+    if old_path == new_path {
+        return Ok(());
+    }
+    if !old_path.exists() {
+        return Err("fs.error.sourceNotFound".to_string());
+    }
+    if new_path.exists() {
+        return Err("fs.error.targetAlreadyExists".to_string());
+    }
+    fs::rename(&old_path, &new_path).map_err(|e| e.to_string())?;
     Ok(())
 }
 

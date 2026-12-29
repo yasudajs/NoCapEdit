@@ -75,6 +75,7 @@ fn main() {
             commands::save_text_file,
             commands::check_unmappable_chars,
             commands::delete_text_file,
+            commands::rename_text_file,
             commands::exit_app,
             commands::get_launch_file,
             commands::apply_theme,
