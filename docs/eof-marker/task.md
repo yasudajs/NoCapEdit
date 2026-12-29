@@ -5,5 +5,5 @@
 - [x] ステップ3: `docs/spec.md` の更新
 - [x] ステップ4: バックエンド実装 (`src/settings.rs`) とユニットテスト追加
 - [x] ステップ5: フロントエンド実装 (`i18n.js`, `index.html`, `style.css`, `codemirror.js`, `state.js`, `settingsManager.js`, `editor.js`, `settings.js`, `tabs.js`, `main.js`)
-- [ ] ステップ6: ビルド＆テスト検証 (`npm run build`, `cargo test`)
-- [ ] ステップ7: ウォークスルー (`walkthrough.md`)・変更履歴 (`docs/history.md`) 作成と最終コミット＆プッシュ
+- [x] ステップ6: ビルド＆テスト検証 (`npm run build`, `cargo test`)
+- [x] ステップ7: ウォークスルー (`walkthrough.md`)・変更履歴 (`docs/history.md`) 作成と最終コミット＆プッシュ
