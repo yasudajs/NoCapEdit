@@ -2,6 +2,7 @@ import { increaseLineHeight, decreaseLineHeight, zoomIn, zoomOut, resetZoomAndLi
 import { triggerManualSave, triggerManualSaveAs, openFileDialog, toggleTabReadOnly } from '../core/fileSystem.js';
 import { switchTabByOffset, createNewTab, closeTab } from './tabs.js';
 import { toggleSettingsDialog } from './settings.js';
+import { toggleRecentFilesDialog, closeRecentFilesDialog, isRecentFilesDialogOpen } from './recentFiles.js';
 import { openFind, openReplace, closeFind, isFindWidgetOpen } from './findReplace.js';
 import { toggleGoto, closeGoto, isGotoOpen } from './gotoLine.js';
 import { openPrintDialog, closePrintDialog, isPrintDialogOpen, isMacroMenuOpen, closeMacroMenu } from './printDialog.js';
@@ -66,8 +67,13 @@ export function setupKeyboardShortcuts() {
             return;
         }
 
-        // Esc キーで検索バーまたは行ジャンプバーを閉じる
+        // Esc キーで検索バーまたは行ジャンプバー等を閉じる
         if (e.key === 'Escape' || e.code === 'Escape') {
+            if (isRecentFilesDialogOpen()) {
+                e.preventDefault();
+                closeRecentFilesDialog();
+                return;
+            }
             if (isFindWidgetOpen()) {
                 e.preventDefault();
                 closeFind();
@@ -189,6 +195,14 @@ export function setupKeyboardShortcuts() {
                     e.preventDefault();
                     if (e.repeat) return;
                     triggerManualSaveAs();
+                    return;
+                }
+
+                // 開いたファイルの履歴: Ctrl + Shift + O
+                if (e.key === 'o' || e.key === 'O' || e.code === 'KeyO') {
+                    e.preventDefault();
+                    if (e.repeat) return;
+                    toggleRecentFilesDialog();
                     return;
                 }
 

@@ -7,6 +7,7 @@ import { getSelection, setSelection, focusEditor, updateIndent } from './codemir
 import { autoSave, shouldDeleteEmptyFile, promptAndOrganizeExistingFiles } from '../core/fileSystem.js';
 import { applyThemeUI, applyFontFamily } from './theme.js';
 import { closeFontPicker, isFontPickerOpen, updateFontPickerTriggerLabel } from './fontPicker.js';
+import { isRecentFilesDialogOpen, closeRecentFilesDialog } from './recentFiles.js';
 
 import { saveApplicationSettings } from '../core/settingsManager.js';
 
@@ -19,7 +20,7 @@ export function toggleSettingsDialog() {
     }
 }
 
-export function closeSettingsDialog() {
+export function closeSettingsDialog(options = { restoreFocus: true }) {
     if (!elements.settingsDialog) return;
     closeFontPicker(false);
     elements.settingsDialog.classList.add('hidden');
@@ -27,19 +28,27 @@ export function closeSettingsDialog() {
         elements.settingsBtn.classList.remove('open');
     }
 
-    focusEditor();
-    if (savedEditorCursor !== null) {
-        setSelection(savedEditorCursor.selectionStart, savedEditorCursor.selectionEnd);
-        setSavedEditorCursor(null);
+    if (options.restoreFocus !== false) {
+        focusEditor();
+        if (savedEditorCursor !== null) {
+            setSelection(savedEditorCursor.selectionStart, savedEditorCursor.selectionEnd);
+            setSavedEditorCursor(null);
+        }
     }
 }
 
 export function openSettingsDialog(isMissingFolder = false) {
-    const sel = getSelection();
-    setSavedEditorCursor({
-        selectionStart: sel.from,
-        selectionEnd: sel.to,
-    });
+    if (isRecentFilesDialogOpen()) {
+        closeRecentFilesDialog({ restoreFocus: false });
+    }
+
+    if (savedEditorCursor === null) {
+        const sel = getSelection();
+        setSavedEditorCursor({
+            selectionStart: sel.from,
+            selectionEnd: sel.to,
+        });
+    }
 
     if (elements.homeFolderInput) {
         elements.homeFolderInput.value = appState.homeFolder || '';

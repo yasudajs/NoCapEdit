@@ -215,6 +215,7 @@ const DICT = {
                 fontAndLineHeight: "フォントサイズ・行間",
                 file: "ファイル・タブ操作",
                 settings: "設定画面の操作",
+                recentFiles: "開いたファイルの履歴の操作",
                 other: "その他"
             },
             shortcuts: {
@@ -245,6 +246,7 @@ const DICT = {
                 multiCursorClick: "マルチカーソル追加 / トグル",
                 clearMultiSelection: "複数カーソル・矩形選択の解除",
                 openFile: "ファイルを開く",
+                openRecentFiles: "開いたファイルの履歴を開く",
                 print: "印刷",
                 save: "手動保存",
                 saveAs: "名前をつけて保存",
@@ -258,6 +260,11 @@ const DICT = {
                 settingsSelect: "設定値の選択・変更",
                 settingsBrowse: "フォルダ選択ダイアログを開く",
                 settingsClose: "設定を閉じてエディタに戻る",
+                recentFilesToggle: "履歴画面の開閉",
+                recentFilesSelect: "履歴項目の移動",
+                recentFilesOpen: "選択したファイルを開く",
+                recentFilesDelete: "選択した履歴を削除",
+                recentFilesClose: "履歴を閉じてエディタに戻る",
                 switchTab: "次のタブへ切り替え",
                 switchTabPrev: "前のタブへ切り替え",
                 zoomIn: "フォントを大きく (拡大)",
@@ -529,6 +536,25 @@ const DICT = {
                         close: "閉じる",
                         print: "印刷..."
                     }
+                },
+                recentFiles: {
+                    title: "最近開いたファイル",
+                    filterPlaceholder: "ファイル名・パスで絞り込み...",
+                    empty: "履歴はまだありません",
+                    noMatch: "一致する履歴がありません",
+                    count: "{count} 件",
+                    filteredCount: "{shown} / {total} 件",
+                    clearBtn: "履歴をクリア",
+                    removeTitle: "履歴から削除 (Delete)",
+                    footerHint: "💡 ↑↓: 選択 │ Enter: 開く │ Del: 削除 │ Esc: 閉じる",
+                    clearConfirmTitle: "履歴をクリア",
+                    clearConfirmMessage: "開いたファイルの履歴をすべて削除しますか？",
+                    clearConfirmOk: "すべて削除",
+                    clearConfirmCancel: "キャンセル",
+                    notFoundTitle: "ファイルが見つかりません",
+                    notFoundMessage: "「{fileName}」が見つかりません（移動または削除された可能性があります）。\nこの項目を履歴から削除しますか？",
+                    notFoundOk: "履歴から削除",
+                    notFoundCancel: "そのまま残す"
                 }
             }
         }

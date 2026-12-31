@@ -9,6 +9,42 @@ import { showSaveErrorDialog, showAlertDialog, showConfirmDialog } from '../ui/d
 
 let isSaveAsRunning = false;
 
+async function recordRecentFile(filePath) {
+    if (!filePath || !ensureTauriApi()) return;
+    try {
+        await invoke('add_recent_file', { filePath });
+    } catch (err) {
+        console.error('Failed to add recent file:', err);
+    }
+}
+
+export async function removeRecentFileEntry(filePath) {
+    if (!filePath || !ensureTauriApi()) return;
+    try {
+        await invoke('remove_recent_file', { filePath });
+    } catch (err) {
+        console.error('Failed to remove recent file:', err);
+    }
+}
+
+async function replaceRecentFileEntry(oldPath, newPath) {
+    if (!oldPath || !newPath || !ensureTauriApi()) return;
+    try {
+        await invoke('replace_recent_file', { oldPath, newPath });
+    } catch (err) {
+        console.error('Failed to replace recent file:', err);
+    }
+}
+
+async function replaceRecentFileEntriesBatch(pairs) {
+    if (!Array.isArray(pairs) || pairs.length === 0 || !ensureTauriApi()) return;
+    try {
+        await invoke('replace_recent_files_batch', { pairs });
+    } catch (err) {
+        console.error('Failed to batch replace recent files:', err);
+    }
+}
+
 const UTF_ENCODINGS = new Set(['UTF-8', 'UTF-8(BOM)', 'UTF-16LE', 'UTF-16BE']);
 
 async function confirmUnmappableForEncoding(tab, targetEncoding, content, actionMode = 'save', options = {}) {
@@ -303,6 +339,7 @@ export async function saveTabAs(tab) {
             } else {
                 updateStatus(t('fs.status.savedAs', { fileName: tab.fileName }), 'saved', true);
             }
+            await recordRecentFile(targetPath);
         } finally {
             tab.isSaving = false;
             tab.savePromise = null;
@@ -364,6 +401,7 @@ export async function saveTabIfDirty(tab, options = {}) {
                 tab.encoding = targetEncoding;
                 tab.eol = targetEol;
                 tab.createdTimestamp = saveTimestamp;
+                await recordRecentFile(tab.filePath);
             } else {
                 // 2回目以降：既存ファイルに上書き保存
                 await invoke('save_text_file', {
@@ -405,6 +443,7 @@ export async function persistTabWithRecovery(tab, contextLabel) {
     if (shouldDeleteEmptyFile(tab)) {
         try {
             await invoke('delete_text_file', { filePath: tab.filePath, homeFolder: appState.homeFolder });
+            await removeRecentFileEntry(tab.filePath);
         } catch (error) {
             console.error('Failed to delete empty file:', error);
             updateStatus(t('fs.error.deleteEmptyFile'), 'error');
@@ -602,6 +641,7 @@ export async function openExistingFile(filePath, suppressStatus = false) {
     const existingTab = appState.tabs.find((t) => t.filePath && t.filePath.replace(/\\/g, '/').toLowerCase() === targetPath);
     if (existingTab) {
         await switchTab(existingTab.id);
+        await recordRecentFile(existingTab.filePath);
         return;
     }
 
@@ -693,6 +733,7 @@ export async function openExistingFile(filePath, suppressStatus = false) {
         if (!suppressStatus && !isReadOnly) {
             updateStatus(t('fs.status.opened', { fileName }), 'saved');
         }
+        await recordRecentFile(filePath);
         return true;
     } catch (error) {
         console.error('Failed to open file:', error);
@@ -829,6 +870,9 @@ export async function promptAndOrganizeExistingFiles(homeFolder) {
                 }
             }
             renderTabs();
+            await replaceRecentFileEntriesBatch(
+                movedList.map((item) => [item.old_path, item.new_path])
+            );
         }
 
         const movedCount = movedList.length;
@@ -963,10 +1007,12 @@ export async function toggleTabReadOnly(targetReadOnly = null) {
             return;
         }
 
+        const oldPath = tab.filePath;
         tab.filePath = newPath;
         tab.fileName = newFileName;
         tab.isReadOnly = nextReadOnly;
         tab.isDirty = false;
+        await replaceRecentFileEntry(oldPath, newPath);
 
         if (tab.id === appState.currentTab) {
             applyReadOnly(tab.isReadOnly);
