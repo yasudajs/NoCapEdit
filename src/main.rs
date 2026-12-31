@@ -8,6 +8,7 @@ use settings::{AppSettings, APP_DIR_NAME};
 mod commands;
 mod cli;
 mod print_presets;
+mod recent_files;
 mod save_dialog;
 mod theme;
 use tauri::Manager;
@@ -87,7 +88,14 @@ fn main() {
             commands::list_print_presets,
             commands::load_print_preset,
             commands::save_print_preset,
-            commands::delete_print_preset
+            commands::delete_print_preset,
+            commands::get_recent_files,
+            commands::add_recent_file,
+            commands::remove_recent_file,
+            commands::replace_recent_file,
+            commands::replace_recent_files_batch,
+            commands::clear_recent_files,
+            commands::check_file_exists
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

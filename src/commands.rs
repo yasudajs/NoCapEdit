@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use tempfile::NamedTempFile;
 
 use crate::print_presets::{delete_preset, list_presets, load_preset, save_preset, PrintPresetData};
+use crate::recent_files;
 use crate::save_dialog::{show_save_dialog_with_options, DialogFilterInput, SaveDialogResult};
 use crate::settings::{sanitize_encoding, sanitize_eol, AppSettings, SettingsResponse};
 use crate::FILE_EXTENSION;
@@ -776,6 +777,45 @@ pub fn save_print_preset(
 #[tauri::command]
 pub fn delete_print_preset(home_folder: PathBuf, name: String) -> Result<(), String> {
     delete_preset(&home_folder, &name)
+}
+
+#[tauri::command]
+pub fn get_recent_files() -> Vec<String> {
+    recent_files::load_recent_files()
+}
+
+#[tauri::command]
+pub fn add_recent_file(file_path: String) -> Result<Vec<String>, String> {
+    recent_files::add_recent_file(&file_path)
+}
+
+#[tauri::command]
+pub fn remove_recent_file(file_path: String) -> Result<Vec<String>, String> {
+    recent_files::remove_recent_file(&file_path)
+}
+
+#[tauri::command]
+pub fn replace_recent_file(old_path: String, new_path: String) -> Result<Vec<String>, String> {
+    recent_files::replace_recent_file(&old_path, &new_path)
+}
+
+#[tauri::command]
+pub fn replace_recent_files_batch(pairs: Vec<(String, String)>) -> Result<Vec<String>, String> {
+    recent_files::replace_recent_files_batch(&pairs)
+}
+
+#[tauri::command]
+pub fn clear_recent_files() -> Result<(), String> {
+    recent_files::clear_recent_files()
+}
+
+#[tauri::command]
+pub fn check_file_exists(file_path: String) -> bool {
+    let trimmed = file_path.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    Path::new(trimmed).is_file()
 }
 
 #[cfg(target_os = "windows")]

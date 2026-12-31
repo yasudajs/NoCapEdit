@@ -7,6 +7,7 @@ import { updateEditorMetrics, onEditorInput, applyFontSize, applyLineHeight, app
 import { initCodeMirror } from './ui/codemirror.js';
 import { initRuler, syncRulerScroll } from './ui/ruler.js';
 import { toggleSettingsDialog, closeSettingsDialog, openSettingsDialog, onThemeChange, onFontFamilyChange, saveSettings, setupSettingsNavigation } from './ui/settings.js';
+import { setupRecentFilesDialog } from './ui/recentFiles.js';
 import { applyThemeUI, applyFontFamily } from './ui/theme.js';
 import { initFontPicker, updateFontPickerTriggerLabel } from './ui/fontPicker.js';
 import { setupKeyboardShortcuts } from './ui/shortcuts.js';
@@ -348,6 +349,7 @@ function setupUIEventListeners() {
     registerCloseHandler();
     setupTabScrollWheel();
     setupSettingsNavigation();
+    setupRecentFilesDialog();
     setupKeyboardShortcuts();
 
     // シングルインスタンス動作でのファイル通知の購読

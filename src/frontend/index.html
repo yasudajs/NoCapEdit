@@ -268,6 +268,26 @@
         </div>
     </div>
 
+    <!-- 開いたファイルの履歴ドック -->
+    <div id="recentFilesDialog" class="dialog-overlay right-dock-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="recentFilesDialogTitle">
+        <div class="dialog-box recent-files-dialog-box">
+            <div class="recent-files-header">
+                <h2 id="recentFilesDialogTitle" data-i18n="ui.dialog.recentFiles.title">最近開いたファイル</h2>
+                <span id="recentFilesCount" class="recent-files-count"></span>
+            </div>
+            <div class="recent-files-filter-wrap">
+                <input type="text" id="recentFilesFilterInput" class="recent-files-filter-input" placeholder="ファイル名・パスで絞り込み..." data-i18n-placeholder="ui.dialog.recentFiles.filterPlaceholder" autocomplete="off" spellcheck="false">
+            </div>
+            <div id="recentFilesList" class="recent-files-list" role="listbox"></div>
+            <div id="recentFilesEmpty" class="recent-files-empty hidden"></div>
+            <div class="settings-footer recent-files-footer">
+                <span class="recent-files-footer-hint" data-i18n="ui.dialog.recentFiles.footerHint">💡 ↑↓: 選択 │ Enter: 開く │ Del: 削除 │ Esc: 閉じる</span>
+                <span class="recent-files-footer-sep" aria-hidden="true">│</span>
+                <button type="button" id="clearRecentFilesBtn" class="status-action-btn recent-files-clear-btn" data-i18n="ui.dialog.recentFiles.clearBtn">履歴をクリア</button>
+            </div>
+        </div>
+    </div>
+
     <!-- 印刷設定＆プレビューモーダル -->
     <div id="printDialog" class="dialog-overlay print-dialog-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="printDialogTitle">
         <div class="dialog-box print-dialog-box">
