@@ -43,7 +43,9 @@
             background-color: var(--bg-secondary, #333);
             padding: 3px 8px;
             border-radius: 4px;
-            font-family: var(--editor-font-family, "Fira Code", "Consolas", monospace);
+            font-family: "Consolas", "Fira Code", monospace;
+            font-variant-numeric: slashed-zero;
+            font-feature-settings: "zero" 1;
             white-space: nowrap;
         }
         .shortcut-desc {
@@ -193,16 +195,16 @@
         <div class="shortcut-key">Ctrl + Shift + [-] / [=] / マウスホイール下</div>
 
         <div class="shortcut-desc" data-i18n="help.shortcuts.resetZoom">フォントサイズ・行間のリセット</div>
-        <div class="shortcut-key">Ctrl + 0</div>
+        <div class="shortcut-key" data-i18n="help.keys.ctrlZero">Ctrl + 0 (ゼロ)</div>
     </div>
 
     <h2 class="category" data-i18n="help.categories.file">ファイル・タブ操作</h2>
     <div class="shortcut-list">
         <div class="shortcut-desc" data-i18n="help.shortcuts.openFile">ファイルを開く</div>
-        <div class="shortcut-key">Ctrl + O</div>
+        <div class="shortcut-key" data-i18n="help.keys.ctrlO">Ctrl + O (オー)</div>
 
         <div class="shortcut-desc" data-i18n="help.shortcuts.openRecentFiles">開いたファイルの履歴を開く</div>
-        <div class="shortcut-key">Ctrl + Shift + O</div>
+        <div class="shortcut-key" data-i18n="help.keys.ctrlShiftO">Ctrl + Shift + O (オー)</div>
 
         <div class="shortcut-desc" data-i18n="help.shortcuts.save">手動保存</div>
         <div class="shortcut-key">Ctrl + S</div>
@@ -256,7 +258,7 @@
     <h2 class="category" data-i18n="help.categories.recentFiles">開いたファイルの履歴の操作</h2>
     <div class="shortcut-list">
         <div class="shortcut-desc" data-i18n="help.shortcuts.recentFilesToggle">履歴画面の開閉</div>
-        <div class="shortcut-key">Ctrl + Shift + O</div>
+        <div class="shortcut-key" data-i18n="help.keys.ctrlShiftO">Ctrl + Shift + O (オー)</div>
 
         <div class="shortcut-desc" data-i18n="help.shortcuts.recentFilesSelect">履歴項目の移動</div>
         <div class="shortcut-key">[↑] / [↓]</div>

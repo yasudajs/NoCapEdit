@@ -280,6 +280,11 @@ const DICT = {
                 devLabel: "開発：",
                 devTeam: "安田情報システム@NoCapEditチーム",
                 githubLabel: "GitHub："
+            },
+            keys: {
+                ctrlZero: "Ctrl + 0 (ゼロ)",
+                ctrlO: "Ctrl + O (オー)",
+                ctrlShiftO: "Ctrl + Shift + O (オー)"
             }
         },
         ui: {
