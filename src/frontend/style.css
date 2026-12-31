@@ -1258,11 +1258,11 @@ body.ruler-marker-dragging * {
     align-items: baseline;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
     flex-shrink: 0;
 }
 
-.recent-files-header h2 {
+#recentFilesDialog .recent-files-header h2 {
     margin-bottom: 0;
 }
 
