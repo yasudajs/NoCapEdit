@@ -170,10 +170,10 @@ export function setupKeyboardShortcuts() {
                 e.preventDefault();
                 return;
             }
-            // Ctrl + P で印刷ダイアログを起動
-            if ((e.key === 'p' || e.key === 'P' || e.code === 'KeyP') && !e.shiftKey && !e.altKey) {
+            // Ctrl + P で印刷ダイアログを起動（Ctrl + Shift + P 等のブラウザ標準印刷は無効化）
+            if (e.key === 'p' || e.key === 'P' || e.code === 'KeyP') {
                 e.preventDefault();
-                if (!e.repeat) {
+                if (!e.shiftKey && !e.altKey && !e.repeat) {
                     openPrintDialog();
                 }
                 return;

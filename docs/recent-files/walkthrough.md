@@ -23,7 +23,7 @@
 - **[index.html](file:///d:/antigravity/NoCapEdit/src/frontend/index.html)** / **[style.css](file:///d:/antigravity/NoCapEdit/src/frontend/style.css)** / **[state.js](file:///d:/antigravity/NoCapEdit/src/frontend/js/state.js)** / **[i18n.js](file:///d:/antigravity/NoCapEdit/src/frontend/i18n.js)** / **[help.html](file:///d:/antigravity/NoCapEdit/src/frontend/help.html)**
   - 履歴ドックのマークアップ、ダーク／ソフトダーク／ライト各テーマ対応スタイル、多言語化キー、ヘルプ画面へのショートカット案内を追加。
 - **[settings.js](file:///d:/antigravity/NoCapEdit/src/frontend/js/ui/settings.js)** / **[shortcuts.js](file:///d:/antigravity/NoCapEdit/src/frontend/js/ui/shortcuts.js)** / **[fileSystem.js](file:///d:/antigravity/NoCapEdit/src/frontend/js/core/fileSystem.js)** / **[main.js](file:///d:/antigravity/NoCapEdit/src/frontend/js/main.js)**
-  - `Ctrl + Shift + O` のショートカット登録、設定ドックとの排他切り替え、ファイルオープン／新規保存／別名保存時の履歴記録、空の自動作成ファイル削除時の履歴除去、`Ctrl + @` リネーム・ファイル整理時のパス追従を実装。
+  - `Ctrl + Shift + O` のショートカット登録、`Ctrl + Shift + P` による WebView2 標準印刷ダイアログ起動の無効化、設定ドックとの排他切り替え、ファイルオープン／新規保存／別名保存時の履歴記録、空の自動作成ファイル削除時の履歴除去、`Ctrl + @` リネーム・ファイル整理時のパス追従を実装。
 
 ### ドキュメント・バージョン更新
 - `Cargo.toml`、`package.json`、`tauri.conf.json`、`nsis/installer.nsi`、`docs/DEVELOPMENT.md` を `2.24.0` に更新。
