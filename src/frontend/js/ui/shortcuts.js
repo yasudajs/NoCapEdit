@@ -102,7 +102,7 @@ export function setupKeyboardShortcuts() {
                     new WebviewWindow('help_screen', {
                         url: helpUrl,
                         title: t('help.title'),
-                        width: 660,
+                        width: 620,
                         height: 700,
                         resizable: true,
                         center: true
