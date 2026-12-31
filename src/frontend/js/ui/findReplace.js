@@ -322,6 +322,38 @@ export function toggleMatchCase() {
     updateMatches(true);
 }
 
+function isReplaceRowVisible() {
+    return !!(elements.replaceRow && !elements.replaceRow.classList.contains('hidden'));
+}
+
+function handleInputKeydown(e) {
+    if (e.isComposing) return;
+
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        if (e.altKey && !e.ctrlKey && !e.shiftKey) {
+            if (isReplaceRowVisible()) {
+                replaceOne();
+            }
+        } else if (!e.altKey && !e.ctrlKey) {
+            if (e.shiftKey) {
+                findPrev();
+            } else {
+                findNext();
+            }
+        }
+    } else if (e.key === 'ArrowDown' && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        findNext();
+    } else if (e.key === 'ArrowUp' && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        findPrev();
+    } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closeFind();
+    }
+}
+
 /**
  * UI イベントリスナーの登録
  */
@@ -335,50 +367,12 @@ function setupEventListeners() {
             }, 100);
         });
 
-        elements.findInput.addEventListener('keydown', (e) => {
-            if (e.isComposing) return;
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                if (e.shiftKey) {
-                    findPrev();
-                } else {
-                    findNext();
-                }
-            } else if (e.key === 'ArrowDown' && !e.ctrlKey && !e.altKey && !e.shiftKey) {
-                e.preventDefault();
-                findNext();
-            } else if (e.key === 'ArrowUp' && !e.ctrlKey && !e.altKey && !e.shiftKey) {
-                e.preventDefault();
-                findPrev();
-            } else if (e.key === 'Escape') {
-                e.preventDefault();
-                closeFind();
-            }
-        });
+        elements.findInput.addEventListener('keydown', handleInputKeydown);
     }
 
     // 置換入力欄のイベント
     if (elements.replaceInput) {
-        elements.replaceInput.addEventListener('keydown', (e) => {
-            if (e.isComposing) return;
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                if (e.altKey) {
-                    replaceAll();
-                } else {
-                    replaceOne();
-                }
-            } else if (e.key === 'ArrowDown' && !e.ctrlKey && !e.altKey && !e.shiftKey) {
-                e.preventDefault();
-                findNext();
-            } else if (e.key === 'ArrowUp' && !e.ctrlKey && !e.altKey && !e.shiftKey) {
-                e.preventDefault();
-                findPrev();
-            } else if (e.key === 'Escape') {
-                e.preventDefault();
-                closeFind();
-            }
-        });
+        elements.replaceInput.addEventListener('keydown', handleInputKeydown);
     }
 
     // ボタンイベント
@@ -403,6 +397,7 @@ function setupEventListeners() {
 
     // ウィジェット全体のキーボードショートカット
     elements.widget.addEventListener('keydown', (e) => {
+        if (e.isComposing) return;
         if (e.key === 'Escape') {
             e.preventDefault();
             closeFind();
@@ -411,7 +406,9 @@ function setupEventListeners() {
             toggleMatchCase();
         } else if (e.altKey && (e.key === 'a' || e.key === 'A' || e.code === 'KeyA')) {
             e.preventDefault();
-            replaceAll();
+            if (isReplaceRowVisible()) {
+                replaceAll();
+            }
         }
     });
 
