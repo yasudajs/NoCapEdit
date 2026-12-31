@@ -336,6 +336,7 @@ function setupEventListeners() {
         });
 
         elements.findInput.addEventListener('keydown', (e) => {
+            if (e.isComposing) return;
             if (e.key === 'Enter') {
                 e.preventDefault();
                 if (e.shiftKey) {
@@ -343,6 +344,12 @@ function setupEventListeners() {
                 } else {
                     findNext();
                 }
+            } else if (e.key === 'ArrowDown' && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+                e.preventDefault();
+                findNext();
+            } else if (e.key === 'ArrowUp' && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+                e.preventDefault();
+                findPrev();
             } else if (e.key === 'Escape') {
                 e.preventDefault();
                 closeFind();
@@ -353,6 +360,7 @@ function setupEventListeners() {
     // 置換入力欄のイベント
     if (elements.replaceInput) {
         elements.replaceInput.addEventListener('keydown', (e) => {
+            if (e.isComposing) return;
             if (e.key === 'Enter') {
                 e.preventDefault();
                 if (e.altKey) {
@@ -360,6 +368,12 @@ function setupEventListeners() {
                 } else {
                     replaceOne();
                 }
+            } else if (e.key === 'ArrowDown' && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+                e.preventDefault();
+                findNext();
+            } else if (e.key === 'ArrowUp' && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+                e.preventDefault();
+                findPrev();
             } else if (e.key === 'Escape') {
                 e.preventDefault();
                 closeFind();
