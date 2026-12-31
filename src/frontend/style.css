@@ -1235,7 +1235,7 @@ body.ruler-marker-dragging * {
 
 #recentFilesDialog .dialog-box {
     height: 100%;
-    width: 360px;
+    width: 380px;
     min-width: 320px;
     max-width: 90vw;
     margin: 0;
@@ -1246,7 +1246,7 @@ body.ruler-marker-dragging * {
     transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     display: flex;
     flex-direction: column;
-    padding: 20px 18px 16px 18px;
+    padding: 20px 16px 14px 16px;
 }
 
 #recentFilesDialog:not(.hidden) .dialog-box {
@@ -1301,6 +1301,11 @@ body.ruler-marker-dragging * {
     gap: 2px;
     padding-right: 4px;
     min-height: 0;
+}
+
+.recent-files-list.hidden,
+.recent-files-empty.hidden {
+    display: none;
 }
 
 .recent-files-item {
@@ -1386,24 +1391,7 @@ body.ruler-marker-dragging * {
     padding: 20px 10px;
 }
 
-.recent-files-actions {
-    margin-top: 10px;
-    display: flex;
-    justify-content: flex-end;
-    flex-shrink: 0;
-}
-
-.recent-files-clear-btn {
-    padding: 5px 12px;
-    font-size: 12px;
-}
-
-.recent-files-clear-btn:disabled {
-    opacity: 0.45;
-    cursor: default;
-}
-
-#recentFilesDialog .settings-footer {
+#recentFilesDialog .settings-footer.recent-files-footer {
     margin-top: 10px;
     padding-top: 10px;
     border-top: 1px solid var(--border);
@@ -1413,6 +1401,19 @@ body.ruler-marker-dragging * {
     line-height: 1.5;
     flex-shrink: 0;
     user-select: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    white-space: nowrap;
+}
+
+.recent-files-footer-sep {
+    color: var(--text-secondary);
+}
+
+.recent-files-clear-btn {
+    color: var(--text-primary);
 }
 
 /* ダイアログオーバーレイ */
